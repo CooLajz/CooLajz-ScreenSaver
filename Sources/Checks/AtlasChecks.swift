@@ -301,6 +301,140 @@ enum AtlasChecks {
         print("Rozvíjení: přesuny \(String(format: "%.1f–%.1f",durations.min()!,durations.max()!)) s při 6×; variabilita délky \(String(format: "%.2f",variation)); vypnuto \(Int(offSeconds)) s a setrvání \(Int(holdSeconds)) s ve vzorku \(Int(time/6)) s. Měřítko stejného hlavního tvaru zůstává stálé.")
     }
 
+    static func christmas(output: URL) throws {
+        try FileManager.default.createDirectory(at: output,withIntermediateDirectories: true)
+        let seed: UInt64 = 0xA71A520261129
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "Europe/Prague")!
+        for (month,day,expected) in [(11,30,false),(12,1,true),(12,24,true),(12,30,true),(12,31,false),(1,1,false)] {
+            let date = calendar.date(from: DateComponents(year: 2026,month: month,day: day,hour: 12))!
+            try require(AtlasHolidays.isChristmas(on: date,calendar: calendar) == expected,"Kalendář překročil vánoční sezónu.")
+        }
+        let old = try JSONDecoder().decode(AtlasSettings.self,from: Data(#"{"speed":6,"luminosity":1.2}"#.utf8))
+        try require(!old.holidaysEnabled && old.speed == 6 && old.luminosity == 1.2,
+                    "Nová scéna změnila uložený vzhled nebo se sama zapnula.")
+        var configured = old; configured.holidaysEnabled = true
+        let roundTrip = try JSONDecoder().decode(AtlasSettings.self,from: JSONEncoder().encode(configured))
+        try require(roundTrip.holidaysEnabled,
+                    "Přepínač vánoční scény se neuložil.")
+        for testSeed in [seed,seed+1,seed+99] {
+            var scene = AtlasChristmas(), wasActive = false
+            var starts = [Double](), ends = [Double]()
+            for _ in 0..<30_000 {
+                scene.advance(0.5,seed: testSeed,enabled: true,blocked: false)
+                if scene.isPresenting && !wasActive { starts.append(scene.elapsed) }
+                if !scene.isPresenting && wasActive { ends.append(scene.elapsed) }
+                wasActive = scene.isPresenting
+                if ends.count == 10 { break }
+            }
+            try require(starts.count == 10 && ends.count == 10,"Chybí plánovaná vánoční scéna.")
+            for i in ends.indices {
+                let wait = starts[i]-(i == 0 ? 0 : ends[i-1])
+                let fullDuration = ends[i]-starts[i]-2*AtlasChristmas.ramp
+                try require(wait >= 720 && wait <= 1080.5 && fullDuration>=120 && fullDuration<=150.5,
+                            "Scéna nedodržela odstup 12–18 minut nebo dvě minuty setrvání.")
+            }
+        }
+        var scene = AtlasChristmas()
+        scene.advance(2000,seed: seed,enabled: true,blocked: true)
+        try require(!scene.isPresenting,"Automatická vánoční scéna přerušila hodiny.")
+        scene.showNow(seed: seed)
+        scene.advance(6,seed: seed,enabled: true,blocked: false)
+        try require(scene.blend == 1,"Ruční ukázka nedospěla do plné scény.")
+        scene.showNow(seed: seed)
+        scene.advance(0.2,seed: seed,enabled: true,blocked: false)
+        try require(scene.blend == 1,"Opakovaný příkaz resetoval vánoční scénu.")
+        scene.advance(0.2,seed: seed,enabled: false,blocked: false)
+        var u = AtlasField(seed: seed).uniforms(time: 0,delta: 0,width: 1440,height: 900,settings: old)
+        scene.apply(to: &u,seed: seed,preview: nil)
+        try require(scene.blend == 1 && u.christmas.w>0 && u.christmas.w<1,
+                    "Před zhasnutím svíček už začalo morphování stromku.")
+        scene.advance(1.1,seed: seed,enabled: false,blocked: false)
+        scene.apply(to: &u,seed: seed,preview: nil)
+        try require(scene.blend>0 && scene.blend<1 && u.christmas.w == 0,
+                    "Svíčky nezhasly před rozpletením stromku.")
+        scene.advance(3,seed: seed,enabled: false,blocked: false)
+        try require(!scene.isPresenting,"Vánoční scéna po vypnutí nezmizela.")
+        scene.showNow(seed: seed)
+        scene.advance(6,seed: seed,enabled: false,blocked: false)
+        try require(scene.blend == 1,"Ruční náhled nefunguje při vypnutém automatu.")
+        for (age,expected) in [(0.0,0.0),(4.9,0.0),(5.0,0.0),(7.5,1.0),(132.5,1.0),(135.0,0.0),(139.0,0.0)] {
+            try require(abs(Double(AtlasChristmas.lightEnvelope(age: age,duration: 140))-expected)<0.00001,
+                        "Svíčky nedodržely oddělený příchod a odchod.")
+        }
+        scene.apply(to: &u,seed: seed,preview: nil)
+        let chosenFill = u.treeFrame.w
+        scene.advance(25,seed: seed,enabled: false,blocked: false)
+        scene.apply(to: &u,seed: seed,preview: nil)
+        try require(u.treeFrame.w == chosenFill,"Výplň stromku změnila typ během zobrazení.")
+        var styles = Set<Int>()
+        var xPositions = [Float]()
+        for aspect in [1.0,16.0/9,21.0/9,9.0/16] {
+            for variant in 0..<300 {
+                let frame = AtlasChristmas.frame(seed: seed,variant: variant,aspect: aspect)
+                styles.insert(Int(frame.w))
+                try require(abs(Double(frame.x))+0.64*Double(frame.z)<aspect
+                            && Double(frame.y)-1.17*Double(frame.z) > -1
+                            && Double(frame.y)+0.73*Double(frame.z)<1,
+                            "Stromeček nebo hvězda se dostaly mimo obraz.")
+                if aspect>1.7 { xPositions.append(frame.x) }
+            }
+        }
+        try require(styles.count == AtlasChristmas.fillCount,"Generátor nevyužívá všechny typy výplně.")
+        try require(xPositions.max()!-xPositions.min()!>1,"Stromeček nemění pozici.")
+        print("Vánoce: náhodné odstupy, dvě minuty setrvání, ochrana hodin, vypnutí a meze pozic prošly.")
+        for (name,width,height,age,blend) in [
+            ("stromecek",1440,900,25.0,1.0),
+            ("stromecek-pozdeji",1440,900,75.0,1.0),
+            ("stromecek-na-vysku",720,1100,25.0,1.0),
+            ("stromecek-ultrawide",1920,720,25.0,1.0),
+            ("formovani-stromecku",1440,900,3.0,0.62)
+        ] {
+            let renderer = try AtlasRenderer(settings: old,seed: seed,elapsed: 180)
+            let target = try renderer.makeSnapshotTarget(width: width,height: height)
+            for frame in 0..<120 {
+                let previewAge = blend<1 ? min(AtlasChristmas.ramp-0.1,age+Double(frame)/30) : age+Double(frame)/30
+                try renderer.render(target: target,delta: 1.0/30,wait: true,
+                                    christmasPreview: (previewAge,Float(blend)))
+            }
+            try inspect(texture: target,renderer: renderer,output: output,name: name,checkOccupancy: true)
+            if name == "stromecek" {
+                for _ in 0..<180 { try renderer.render(target: target,delta: 1.0/30,wait: true) }
+                try inspect(texture: target,renderer: renderer,output: output,name: "navrat-z-vanoc",checkOccupancy: true)
+            }
+        }
+        for (style,name) in ["tkani","girlandy","rozety","moire"].enumerated() {
+            let exampleSeed = (seed...seed+100).first { AtlasChristmas.fillStyle(seed: $0,variant: 0) == style }!
+            let renderer = try AtlasRenderer(settings: old,seed: exampleSeed)
+            let target = try renderer.makeSnapshotTarget(width: 1440,height: 900)
+            for frame in 0..<120 {
+                try renderer.render(target: target,delta: 1.0/30,wait: true,
+                                    christmasPreview: (25+Double(frame)/30,1))
+            }
+            try inspect(texture: target,renderer: renderer,output: output,name: "vypln-"+name,checkOccupancy: true)
+        }
+        let ignitionRenderer = try AtlasRenderer(settings: old,seed: seed)
+        let ignitionTarget = try ignitionRenderer.makeSnapshotTarget(width: 1440,height: 900)
+        for frame in 0..<150 {
+            try ignitionRenderer.render(target: ignitionTarget,delta: 1.0/30,wait: true,
+                                        christmasPreview: (4.5+Double(frame)/30,1))
+            if [42,70,149].contains(frame) {
+                try inspect(texture: ignitionTarget,renderer: ignitionRenderer,output: output,
+                            name: "rozsvecovani-"+String(frame),checkOccupancy: false)
+            }
+        }
+        let renderer = try AtlasRenderer(settings: old,seed: seed)
+        let target = try renderer.makeSnapshotTarget(width: 640,height: 400)
+        renderer.showClockNow()
+        for _ in 0..<120 { try renderer.render(target: target,delta: 1.0/30,wait: true) }
+        renderer.showChristmasNow()
+        for _ in 0..<240 { try renderer.render(target: target,delta: 1.0/30,wait: true) }
+        renderer.showClockNow()
+        for _ in 0..<240 { try renderer.render(target: target,delta: 1.0/30,wait: true) }
+        try inspect(texture: target,renderer: renderer,output: output,name: "navrat-k-hodinam",checkOccupancy: false)
+        print("Metal: stromeček, svíčky, sněžení, tři poměry stran a návrat k hodinám prošly.")
+    }
+
     static func clock(output: URL) throws {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = .current

@@ -8,6 +8,7 @@ enum AtlasShaders {
         float4 viewport, style, phase, sourceShape, targetShape, sourceFrame, targetFrame, morph, weave, harmonicsA, harmonicsB, weights, detail, orbit, layout, tint;
         float4 clock;
         uint4 clockDigits;
+        float4 christmas, treeFrame;
     };
     struct Segment { float4 endpoints; float4 appearance; };
     constant float2 snowflakeArm[] = {\(AtlasField.snowflakeArm.map { "float2(\($0.x),\($0.y))" }.joined(separator: ","))};
@@ -167,10 +168,182 @@ enum AtlasShaders {
         float2 travel = float2(.105*u.viewport.z*sin(phase),.12*sin(phase*2+.8));
         return (p*scale+travel)*float2(1,-1);
     }
+    constant float2 treeOutline[] = {
+        float2(0,-.98),float2(.24,-.53),float2(.13,-.53),
+        float2(.42,-.08),float2(.27,-.08),float2(.59,.45),
+        float2(.095,.45),float2(.095,.68),float2(-.095,.68),float2(-.095,.45),
+        float2(-.59,.45),float2(-.27,-.08),float2(-.42,-.08),
+        float2(-.13,-.53),float2(-.24,-.53),float2(0,-.98)
+    };
+    float treeWidth(float y) {
+        if (y < -.53) return .24*clamp((y+.98)/.45,0.0,1.0);
+        if (y < -.08) return mix(.13,.42,(y+.53)/.45);
+        if (y <= .45) return mix(.27,.59,(y+.08)/.53);
+        return y<=.68 ? .095 : 0.0;
+    }
+    float2 treeWorld(float2 p,constant Uniforms &u) {
+        return p*u.treeFrame.z+u.treeFrame.xy;
+    }
+    float2 treePoint(float phi,uint layer,constant Uniforms &u) {
+        float t = u.christmas.y;
+        if (layer <= 3u) {
+            float along = clamp(phi/6.28318530718,0.0,1.0)*15;
+            uint edge = min(14u,uint(along));
+            float f = along-float(edge);
+            float2 start = treeOutline[edge], end = treeOutline[edge+1];
+            float2 p = mix(start,end,f);
+            if (layer != 0u) {
+                float2 normal = normalize(float2(-(end-start).y,(end-start).x));
+                float ripple = .0035*float(layer)*sin(phi*7+t*(.42+.07*float(layer))+float(layer)*1.7);
+                p += normal*ripple*sin(f*3.14159265);
+            }
+            // These are the actual morphing strands, not an overlay.
+            return treeWorld(p,u);
+        }
+        float q = float(layer-1)/12.0;
+        if (layer >= 10u) {
+            float y = .47+.19*(.5+.5*sin(phi));
+            float x = .078*sin(float(2u+layer%3u)*phi+t*.30+q*4);
+            return treeWorld(float2(x,y),u);
+        }
+        uint style = uint(u.treeFrame.w);
+        float phase = t*(.16+.035*q)+q*4.8;
+        float h,x;
+        if (style == 0u) {
+            // Satin lattice: several slow vertical windings interweave.
+            h = .5+.5*sin(float(3u+layer%3u)*phi+.12*sin(t*.14+q*4));
+            x = sin(float(7u+layer%5u)*phi+phase);
+        } else if (style == 1u) {
+            // Long garlands fold many times across the full canopy.
+            h = .5+.5*sin(phi+.13*sin(t*.11+q*4));
+            x = sin(float(13u+2u*(layer%3u))*phi+phase);
+        } else if (style == 2u) {
+            // Related harmonics form small rosettes rather than straight grids.
+            h = .5+.5*(.75*sin(2*phi+.17*t+q*2)+.25*sin(5*phi-.09*t));
+            x = .76*sin(9*phi+phase)+.24*sin(17*phi-.13*t+q*3);
+        } else {
+            // Moiré ribbons carry a continuous phase ripple along the weave.
+            h = .5+.5*sin(4*phi+.16*sin(t*.12+q*5));
+            x = sin(11*phi+.7*sin(3*phi-t*.11)+phase);
+        }
+        float y = -.94+1.37*h;
+        x *= .94*treeWidth(y);
+        return treeWorld(float2(x,y),u);
+    }
+    float festiveRandom(float n) {
+        return fract(sin(n*127.1+311.7)*43758.5453);
+    }
+    float2 flamePoint(float angle,float size,float t,float phase) {
+        float y = -.038-.025*cos(angle)*size;
+        float x = .012*sin(angle)*size*(.72-.24*cos(angle));
+        x += .004*sin(t*3.1+phase)*(.5+.5*cos(angle));
+        return float2(x,y);
+    }
+    Segment christmasDecoration(uint index,constant Uniforms &u) {
+        float2 a,b;
+        float hue = .12, energy = .3, white = 0, accent = 1;
+        float time = u.christmas.y, salt = u.christmas.z;
+        if (index < \(AtlasChristmas.starSegments)u) {
+            uint corner = index%10u, ring = index/10u;
+            float phi = float(corner)*.62831853072-1.57079632679;
+            float next = phi+.62831853072;
+            float shimmer = .5+.5*sin(time*1.7+sin(time*.41)*1.8+float(corner)*.71);
+            float glint = pow(.5+.5*sin(time*3.9+float(corner)*2.4+sin(time*.67)),9.0);
+            if (ring < 4u) {
+                float shrink = 1-float(ring)*.045;
+                float r = ((corner&1u) == 0u ? .09 : .037)*shrink;
+                float rn = ((corner&1u) == 0u ? .037 : .09)*shrink;
+                float sway = .006*sin(time*.8);
+                a = treeWorld(rotate(float2(cos(phi),sin(phi))*r,sway)+float2(0,-1.065),u);
+                b = treeWorld(rotate(float2(cos(next),sin(next))*rn,sway)+float2(0,-1.065),u);
+                energy = (.045+.045*shimmer+.13*glint)*(1-float(ring)*.12);
+            } else {
+                // Small moving highlights radiate from individual star tips.
+                float r = (corner&1u) == 0u ? .087 : .041;
+                a = treeWorld(float2(cos(phi),sin(phi))*r+float2(0,-1.065),u);
+                b = treeWorld(float2(cos(phi),sin(phi))*(r+.011+.008*glint)+float2(0,-1.065),u);
+                energy = .015+.12*glint;
+            }
+            energy *= u.christmas.w;
+            // Negative appearance.w marks a local soft halo; its excess
+            // below -1 retains the star's white highlight contribution.
+            white = -1-(.12+.38*glint); accent = shimmer;
+        } else if (index < \(AtlasChristmas.starSegments+AtlasChristmas.candleCount*32)u) {
+            uint item = index-\(AtlasChristmas.starSegments)u, candle = item/32u, edge = item%32u;
+            // Balanced anchors follow the three branch tiers. Small offsets
+            // vary each visit without scrambling the whole composition.
+            const float2 anchors[] = {
+                float2(-.055,-.66),float2(.075,-.53),
+                float2(-.13,-.37),float2(.17,-.24),
+                float2(-.265,-.125),float2(.25,-.035),
+                float2(-.18,.10),float2(.06,.065),
+                float2(-.34,.245),float2(.32,.21),
+                float2(-.07,.29),float2(.13,.385),
+                float2(-.47,.405),float2(.465,.42)
+            };
+            float n = float(candle)+salt;
+            float2 offset = float2(festiveRandom(n+27)-.5,festiveRandom(n+13)-.5)*.012;
+            float2 centre = anchors[candle]+offset;
+            hue = fract(float(candle)*.381966+salt*.01);
+            float phase = float(candle)*2.39996;
+            float flicker = .86+.09*sin(time*4.9+phase)+.05*sin(time*9.3+phase*2);
+            if (edge < 4u) {
+                const float2 body[] = {float2(-.009,0),float2(.009,0),float2(.009,-.026),float2(-.009,-.026),float2(-.009,0)};
+                a = body[edge]; b = body[edge+1];
+                // The wax stays below the bloom extraction threshold;
+                // emission and its white core belong to the flame alone.
+                energy = .012; accent = 0;
+            } else {
+                uint local = edge-4u, ring = local/14u, e = local%14u;
+                float size = (ring == 0u ? 1.0 : .52)*flicker;
+                a = flamePoint(float(e)/14.0*6.28318530718,size,time,phase);
+                b = flamePoint(float(e+1u)/14.0*6.28318530718,size,time,phase);
+                energy = (ring == 0u ? .48 : .70)*flicker;
+                white = ring == 0u ? .05 : .60;
+            }
+            uint order = (candle*5u+uint(salt*17)%14u)%14u;
+            float delay = float(order)*.24+.08*festiveRandom(n+43);
+            float ignition = clamp((time-5.0-delay)/.8,0.0,1.0);
+            ignition = ignition*ignition*ignition*(ignition*(ignition*6-15)+10);
+            energy *= u.christmas.w*ignition;
+            a = treeWorld(a+centre,u); b = treeWorld(b+centre,u);
+        } else if (index < \(AtlasChristmas.starSegments+AtlasChristmas.candleCount*32+AtlasChristmas.snowCount*18)u) {
+            uint local = index-\(AtlasChristmas.starSegments+AtlasChristmas.candleCount*32)u;
+            uint flake = local/18u, edge = local%18u, spoke = edge/3u, twig = edge%3u;
+            float n = float(flake)+salt;
+            float depth = festiveRandom(n+19);
+            float fall = fract(festiveRandom(n+2)-time*(.011+.014*depth));
+            float2 centre = float2((festiveRandom(n+7)*2-1)*u.viewport.z,
+                                   (1-fall)*2.12-1.06);
+            centre.x += .035*sin(time*.52+n);
+            float radius = .009+.015*depth;
+            float angle = float(spoke)*1.0471975512+time*(.07+.11*depth)+n;
+            float2 arm = float2(cos(angle),sin(angle))*radius;
+            if (twig == 0u) { a = centre; b = centre+arm; }
+            else {
+                a = centre+arm*.58;
+                b = a+rotate(arm*.33,twig == 1u ? 2.2 : -2.2);
+            }
+            float2 treeLocal = (centre-u.treeFrame.xy)/u.treeFrame.z;
+            // Keep flakes in the surrounding scene, including the margins
+            // beside and above the branches, without obscuring the fill.
+            float outside = abs(treeLocal.x)-treeWidth(treeLocal.y);
+            float mask = (treeLocal.y < -.99 || treeLocal.y > .69) ? 1 : smoothstep(.02,.075,outside);
+            energy = (.038+.065*depth)*mask*smoothstep(0.0,.05,fall)*(1-smoothstep(.95,1.0,fall));
+            hue = .57; white = .88; accent = .3;
+        }
+        return Segment{float4(a,b),float4(hue,energy*u.christmas.x,accent,white)};
+    }
     kernel void advance(device Segment *segments [[buffer(0)]],
                         constant Uniforms &u [[buffer(1)]], uint i [[thread_position_in_grid]]) {
         uint count = uint(u.style.w)*8u;
-        if (i >= count*uint(u.weave.x)) return;
+        uint figureCount = count*uint(u.weave.x);
+        if (i >= figureCount) {
+            uint extra = i-figureCount;
+            if (u.christmas.x > 0 && extra < \(AtlasChristmas.decorationCount)u)
+                segments[i] = christmasDecoration(extra,u);
+            return;
+        }
         uint layer = i/count, sample = i%count;
         float phi = float(sample)/float(count)*6.28318530718;
         float next = float(sample+1u)/float(count)*6.28318530718;
@@ -207,7 +380,20 @@ enum AtlasShaders {
             energy = mix(energy,clockEnergy*stroke.visible*pulse,u.clock.x);
             accent = mix(accent,max(accent,.84*charge+.16*spark),u.clock.x);
         }
-        segments[i] = Segment{float4(before,after),float4(hue,energy,accent,0)};
+        if (u.christmas.x > 0) {
+            before = mix(before,treePoint(phi,layer,u),u.christmas.x);
+            after = mix(after,treePoint(next,layer,u),u.christmas.x);
+            float shimmer = pow(.5+.5*sin(phi*31-u.christmas.y*1.8+q*4),4.0);
+            float treeEnergy = layer == 0 ? .10 : (layer<=3u ? .035*(.65+.85*shimmer) :
+                              (layer>=10u ? .029 : .034)*(.8+.2*sin(phi*3+u.christmas.y*.6+q*4)));
+            energy = mix(energy,treeEnergy,u.christmas.x);
+            float along = phi/6.28318530718*15;
+            bool trunk = layer>=10u || (layer==0u && along>=6 && along<=9);
+            float treeHue = trunk ? .075+.015*sin(phi*2+u.christmas.y*.25) : .30+.075*sin(phi*.7+q*2+u.christmas.y*.025);
+            hue = mix(hue,treeHue,u.christmas.x);
+        }
+        float edgeHalo = layer<=3u ? -u.christmas.x : 0.0;
+        segments[i] = Segment{float4(before,after),float4(hue,energy,accent,edgeHalo)};
     }
 
     struct FullOut { float4 position [[position]]; float2 uv; };
@@ -220,6 +406,7 @@ enum AtlasShaders {
         constexpr sampler s(filter::nearest);
         float3 old = history.sample(s,in.uv).rgb;
         float trail = mix(u.style.y,min(u.style.y,.25),u.clock.x);
+        trail = mix(trail,min(trail,.08),u.christmas.x);
         return float4(old * exp(-u.viewport.w/trail),1);
     }
     fragment float4 bloomExtract(FullOut in [[stage_in]], texture2d<float> history [[texture(0)]]) {
@@ -288,7 +475,8 @@ enum AtlasShaders {
         float len = max(length(d),0.001);
         float2 direction = d/len;
         float2 normal = float2(-direction.y,direction.x);
-        float extent = max(1.5,u.style.x*2.0);
+        float edgeGlow = clamp(-s.appearance.w,0.0,1.0)*u.tint.z;
+        float extent = max(1.5,u.style.x*2.0)+6*edgeGlow;
         float2 c = corners[v];
         float longitudinal = mix(-extent,len+extent,c.x);
         float2 pixel = a + direction*longitudinal + normal*c.y*extent;
@@ -308,10 +496,13 @@ enum AtlasShaders {
         // Adjacent butt-ended segments share a one-pixel coverage ramp. This
         // avoids bright beads at their joins while keeping subpixel lines smooth.
         float along = clamp(min(in.local.x+0.5,in.length-in.local.x+0.5),0.0,1.0);
-        float3 color = rainbow(in.appearance.x);
+        float whiteness = in.appearance.w<0 ? max(0.0,-in.appearance.w-1) : in.appearance.w;
+        float edgeGlow = clamp(-in.appearance.w,0.0,1.0)*u.tint.z;
+        float3 color = mix(rainbow(in.appearance.x),float3(.87,.94,1),whiteness);
         float3 body = color*core*1.8;
         float3 centre = mix(color,float3(1),0.58)*hot*(0.25+in.appearance.z*0.45);
-        return float4((body+centre)*in.appearance.y*along,0);
+        float3 halo = color*.10*edgeGlow*exp(-distance*distance/9.68);
+        return float4((body+centre+halo)*in.appearance.y*along,0);
     }
     """
 }

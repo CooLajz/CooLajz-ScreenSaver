@@ -64,6 +64,14 @@ Nastavení se ukládá pro příslušný režim. Aplikace průběžně uchováv�
 
 Čas od času se vlákna ve výchozím nastavení na 15 sekund poskládají do místního času ve formátu HH:MM. Při některých zobrazeních se pod ním objeví i datum DD.MM.RRRR. Oba řádky zůstávají vodorovné, zatímco se kompozice posouvá a mění velikost. Při změně minuty se mění jen potřebné tahy. První automatické zobrazení přichází po 5 až 7 minutách a 20 sekundách skutečného přehrávání. Po zapnutí volby **Zobrazovat hodiny** lze nastavit nejkratší a nejdelší čekání před prvním i mezi dalšími zobrazeními (30 sekund až 30 minut) a celkovou délku zobrazení včetně přechodů (8 až 90 sekund). Jas číslic pulzuje po jednotlivých vláknech. Pro okamžitou ukázku je v nabídce Kresba i v nabídce živého pozadí položka **Zobrazit čas a datum**.
 
+Na některých verzích macOS pochází pozadí horní lišty přímo ze systémové tapety, takže nad živým pozadím může zůstat vidět původní obrázek. Atlas samotné nastavení tapety nemění.
+
+**Svátky** jsou společná volba pro sezónní motivy podle českého kalendáře, výchozně vypnutá. Zatím obsahují adventní a vánoční scénu od 1. do 30. prosince. Po zapnutí v nastavení se po náhodném čekání 12–18 minut aktivního přehrávání zformuje stromeček se zářícím obrysem, pohyblivou výplní z vláken, kresbou kmene, jemným mihotáním vláken podél obrysu, čtrnácti svíčkami v kompozičně vyvážených pozicích s drobnými odchylkami, mihotající hvězdou a devadesáti padajícími vločkami v okolí. Při každém výskytu mění umístění i velikost podle dostupné plochy. Plně zformovaná scéna trvá 2–2½ minuty, příchod a odchod přidají po pěti sekundách. Další čekání začíná až po jejím skončení.
+
+Pro okamžité vyzkoušení slouží **Kresba → Zobrazit vánoční scénu**, stejná položka je v nabídce živého pozadí. Ruční ukázka funguje i s vypnutým automatem. Vánoční scéna a hodiny se navzájem vyčkají; při ručním přepnutí aktuální motiv nejdřív plynule odejde. Obrysová vlákna jsou součástí stejného morphování jako výplň, nikoli samostatná překryvná kresba. Obrys a hvězda mají navíc jemnou místní záři, aniž by se rozšířila jádra čar nebo zesílilo sněžení. Ze čtyř plnějších výplní (tkaní, girlandy, rozety a moaré) se pro každý výskyt vylosuje jedna; během scény zůstává její typ stejný. Svíčky se po zformování stromku rozsvěcují postupně v nepravidelném pořadí. Hvězda se rozsvítí také až po zformování stromku; před odchodem svíčky i hvězda nejprve zhasnou. Světlo vyzařuje plamen, tělo svíčky zůstává tlumené. Vypnutí automatu ukončí právě běžící scénu pozvolna, s dodržením stejného pořadí. Ruční ukázka obchází kalendář. Silvestrovský, velikonoční a další motivy zatím nejsou implementované.
+
+Veškeré pozice vloček, výplň stromu, chvění svíček i světelná stopa se počítají v Metalu. Pozastavení živého pozadí zastaví také vánoční časování.
+
 **Délka tvaru** má rozsah 3–40 sekund a výchozí hodnotu přibližně 8 sekund mezi dvěma cílovými tvary. První pětinu intervalu se obrys krátce drží svého tvaru, poté plynule přejde do dalšího; jemné časové modulace délku jednotlivých intervalů mírně obměňují. Vlákna pokračují i během setrvání a rotace má vlastní průběh. Posuvník je nezávislý na rychlosti kresby a změna za běhu neposune aktuální obrazec. Samostatný čas proměn se ukládá společně s vývojem ornamentu.
 
 ## Dlouhý průběh
@@ -115,3 +123,12 @@ Rozmanitost ornamentu se kontroluje na stejném kruhovém obrysu během jedné r
 Galerie `.build/morph-gallery/` obsahuje okamžiky dlouhého vývoje a čtyři skutečně vykreslené snímky stejného kruhu se zmrazenou společnou rotací a měřítkem. Odpovídají přibližně začátku, 5, 30 a 60 minutám při tempu 6×. Video `.build/morph-preview/morph-preview.mp4` ukazuje prvních 348 sekund matematického vývoje v 58 sekundách. Vzniká přímo z Metal snímků systémovým kodérem H.264 se stejnými 30 snímky za sekundu jako nativní náhled.
 
 Kontrola světla porovnává stejný pozastavený obrazec při záři 0 a 100 %, ověřuje viditelné halo a změnu světelnosti. Po návratu na nulovou záři musí být snímek pixelově shodný s výchozím. Čas a geometrie se během porovnání nesmějí posunout. Ověřuje se rovněž Retina vykreslování a zachování starších nastavení. Srovnávací snímky jsou v `.build/lighting-checks/`.
+
+
+Vánoční scénu lze samostatně ověřit příkazem:
+
+```sh
+./script/build_and_run.sh --christmas-check
+```
+
+Kontrola prověří náhodné intervaly, minimální dobu setrvání, polohy na různých poměrech stran, vypnutí i ruční vyvolání. Náhledy scény a přechodu k hodinám ukládá do `.build/christmas-checks/`.

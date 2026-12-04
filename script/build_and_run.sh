@@ -3,8 +3,8 @@ set -euo pipefail
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT_DIR"
 MODE="${1:-run}"
-case "$MODE" in run|--build|--verify|--debug|--logs|--telemetry|--check|--lighting-check|--timing-check|--geometry-gallery|--morph-preview) ;; *) echo 'Použití: script/build_and_run.sh [--build|--verify|--debug|--logs|--telemetry|--check|--lighting-check|--timing-check|--geometry-gallery|--morph-preview]' >&2; exit 2;; esac
-case "$MODE" in --build|--check|--lighting-check|--timing-check|--geometry-gallery|--morph-preview) ;; *) pkill -x CooLajzScreenSaver >/dev/null 2>&1 || true;; esac
+case "$MODE" in run|--build|--verify|--debug|--logs|--telemetry|--check|--lighting-check|--timing-check|--geometry-gallery|--morph-preview|--christmas-check) ;; *) echo 'Použití: script/build_and_run.sh [--build|--verify|--debug|--logs|--telemetry|--check|--lighting-check|--timing-check|--geometry-gallery|--morph-preview|--christmas-check]' >&2; exit 2;; esac
+case "$MODE" in --build|--check|--lighting-check|--timing-check|--geometry-gallery|--morph-preview|--christmas-check) ;; *) pkill -x CooLajzScreenSaver >/dev/null 2>&1 || true;; esac
 mkdir -p .build dist
 xcodebuild -project CooLajzScreenSaver.xcodeproj -scheme CooLajzScreenSaver -configuration Release \
     -derivedDataPath "$ROOT_DIR/.build" -destination 'generic/platform=macOS' CODE_SIGNING_ALLOWED=NO build > .build/build.log 2>&1 || {
@@ -38,6 +38,7 @@ case "$MODE" in
     --lighting-check) "$BINARY" --lighting-check "$ROOT_DIR/.build/lighting-checks" ;;
     --timing-check) "$BINARY" --timing-check ;;
     --geometry-gallery) "$BINARY" --geometry-gallery "$ROOT_DIR/.build/morph-gallery" ;;
+    --christmas-check) "$BINARY" --christmas-check "$ROOT_DIR/.build/christmas-checks" ;;
     --morph-preview) "$BINARY" --morph-preview "$ROOT_DIR/.build/morph-preview" ;;
     --debug) lldb -- "$BINARY" ;;
     --logs|--telemetry) open -n "$APP"; /usr/bin/log stream --info --style compact --predicate 'process == "CooLajzScreenSaver"' ;;

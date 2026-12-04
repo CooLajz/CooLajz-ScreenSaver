@@ -31,6 +31,13 @@ struct AtlasClock {
     private var previous = SIMD2<UInt32>.zero
     private var changedAt = 0.0
 
+    var isPresenting: Bool { active != nil }
+
+    mutating func finish() {
+        guard active != nil, exit == nil else { return }
+        exit = (elapsed,presentation().blend)
+    }
+
     func presentation() -> (blend: Float, date: Bool) {
         guard let active else { return (0,false) }
         if let exit {
@@ -116,6 +123,108 @@ struct AtlasClock {
     }
 }
 
+/// Calendar gate for seasonal scenes; manual previews bypass it.
+enum AtlasHolidays {
+    static func isChristmas(on date: Date,calendar: Calendar = Calendar(identifier: .gregorian)) -> Bool {
+        let parts = calendar.dateComponents([.month,.day],from: date)
+        return parts.month == 12 && (1...30).contains(parts.day ?? 0)
+    }
+}
+
+/// Small scene scheduler; particle positions and all curves remain on Metal.
+/// Waiting counts visible playback, independently of the user's speed setting.
+struct AtlasChristmas {
+    static let delay = 720.0...1080.0
+    static let hold = 120.0...150.0
+    static let ramp = 5.0
+    static let snowCount = 90
+    static let candleCount = 14
+    static let fillCount = 4
+    static let starSegments = 50
+    static let decorationCount = starSegments+candleCount*32+snowCount*18
+    private(set) var elapsed = 0.0
+    private var cycle = 0
+    private var waitStarted = 0.0
+    private var enabled = false
+    private var active: (start: Double, duration: Double, variant: Int)?
+    private var exit: (start: Double, blend: Float, lights: Float)?
+    var isPresenting: Bool { active != nil }
+
+    var blend: Float {
+        guard let active else { return 0 }
+        if let exit {
+            return exit.blend*Float(1-AtlasField.smooth(min(1,max(0,(elapsed-exit.start-1.2)/2.5))))
+        }
+        let f = min(1,max(0,min(elapsed-active.start,active.start+active.duration-elapsed)/Self.ramp))
+        return Float(AtlasField.smooth(f))
+    }
+
+    private var lights: Float {
+        guard let active else { return 0 }
+        if let exit {
+            let f = min(1,max(0,(elapsed-exit.start)/1.2))
+            return exit.lights*Float(1-AtlasField.smooth(f))
+        }
+        return Self.lightEnvelope(age: elapsed-active.start,duration: active.duration)
+    }
+
+    static func lightEnvelope(age: Double,duration: Double) -> Float {
+        let f = max(0,min(1,(age-ramp)/2.5,(duration-ramp-age)/2.5))
+        return Float(AtlasField.smooth(f))
+    }
+
+    mutating func finish() {
+        guard active != nil, exit == nil else { return }
+        exit = (elapsed,blend,lights)
+    }
+
+    mutating func advance(_ delta: Double,seed: UInt64,enabled: Bool,blocked: Bool) {
+        if self.enabled && !enabled { finish() }
+        self.enabled = enabled
+        elapsed += delta
+        if let active {
+            let end = exit.map { $0.start+3.7 } ?? (active.start+active.duration)
+            if elapsed >= end {
+                self.active = nil; exit = nil; waitStarted = elapsed; cycle += 1
+            }
+            return
+        }
+        guard enabled else { waitStarted = elapsed; return }
+        let field = AtlasField(seed: seed)
+        let wait = Self.delay.lowerBound+(Self.delay.upperBound-Self.delay.lowerBound)*field.unit(cycle,0xf001)
+        if !blocked && elapsed-waitStarted >= wait { showNow(seed: seed) }
+    }
+
+    /// Manual previews are also allowed with automatic Christmas visits off.
+    mutating func showNow(seed: UInt64) {
+        guard active == nil else { return }
+        let duration = Self.hold.lowerBound+(Self.hold.upperBound-Self.hold.lowerBound)*AtlasField(seed: seed).unit(cycle,0xf002)
+        active = (elapsed,duration+2*Self.ramp,cycle)
+    }
+
+    static func fillStyle(seed: UInt64,variant: Int) -> Int {
+        min(fillCount-1,Int(AtlasField(seed: seed).unit(variant,0xf007)*Double(fillCount)))
+    }
+
+    static func frame(seed: UInt64,variant: Int,aspect: Double) -> SIMD4<Float> {
+        let field = AtlasField(seed: seed)
+        let scale = min(1.0,aspect*1.15)*(0.78+0.18*field.unit(variant,0xf003))
+        let margin = max(0,aspect-0.64*scale-0.12)
+        let x = (field.unit(variant,0xf004)*2-1)*margin
+        let top = -1+1.22*scale, bottom = 1-0.82*scale
+        let y = top+(bottom-top)*field.unit(variant,0xf005)
+        return SIMD4(Float(x),Float(y),Float(scale),Float(fillStyle(seed: seed,variant: variant)))
+    }
+
+    func apply(to u: inout AtlasUniforms,seed: UInt64,preview: (age: Double,blend: Float)?) {
+        guard let active = active ?? preview.map({ _ in (start: elapsed,duration: 140.0,variant: 0) }) else { return }
+        let age = preview?.age ?? (elapsed-active.start)
+        u.christmas = SIMD4(preview?.blend ?? blend,Float(age),Float(AtlasField(seed: seed).unit(active.variant,0xf006)*1000),
+                           preview == nil ? lights : Self.lightEnvelope(age: age,duration: active.duration))
+        u.treeFrame = Self.frame(seed: seed,variant: active.variant,aspect: Double(u.viewport.z))
+    }
+}
+
 /// Both the preview and the actual screen saver use this renderer. The shared
 /// parametric geometry, crisp strokes and fading history stay on the GPU.
 final class AtlasRenderer {
@@ -139,6 +248,11 @@ final class AtlasRenderer {
     private var textureIndex = 0
     private var needsClear = true
     private var clock = AtlasClock()
+    private var christmas = AtlasChristmas()
+    private var holidayMinute: Int64?
+    private var holidayIsChristmas = false
+    private var pendingChristmas = false
+    private var pendingClock = false
     private let available = DispatchSemaphore(value: 2)
 
     init(settings: AtlasSettings = .load(), seed: UInt64 = .random(in: 1...UInt64.max), elapsed: Double = 0, shapeElapsed: Double? = nil) throws {
@@ -172,7 +286,7 @@ final class AtlasRenderer {
         display = try pipeline(vertex: "fullVertex", fragment: "displayFragment", format: .bgra8Unorm)
         bloomExtract = try pipeline(vertex: "fullVertex", fragment: "bloomExtract", format: .rgba16Float)
         bloomBlur = try pipeline(vertex: "fullVertex", fragment: "bloomBlur", format: .rgba16Float)
-        guard let segments = device.makeBuffer(length: 288 * 8 * AtlasField.strandCount * 32, options: .storageModePrivate) else {
+        guard let segments = device.makeBuffer(length: (288 * 8 * AtlasField.strandCount+AtlasChristmas.decorationCount) * 32, options: .storageModePrivate) else {
             throw AtlasError.unavailable("Paměť pro kresbu se nepodařilo vytvořit.")
         }
         self.segments = segments
@@ -221,16 +335,25 @@ final class AtlasRenderer {
         textures = [a,b]; textureIndex = 0; needsClear = true
     }
 
-    func showClockNow() { clock.showNow(settings: settings.clock.validated) }
+    func showClockNow() {
+        guard settings.clock.enabled else { return }
+        pendingChristmas = false; pendingClock = true; christmas.finish()
+    }
+
+    func showChristmasNow() {
+        pendingClock = false; pendingChristmas = true; clock.finish()
+    }
 
     func restart() {
-        seed = .random(in: 1...UInt64.max); elapsed = 0; shapeElapsed = 0; clock = AtlasClock(); needsClear = true
+        seed = .random(in: 1...UInt64.max); elapsed = 0; shapeElapsed = 0
+        clock = AtlasClock(); christmas = AtlasChristmas(); pendingClock = false; pendingChristmas = false; needsClear = true
     }
 
     @discardableResult
     func render(target: MTLTexture, delta: Double, backing: Double = 1,
                 drawable: CAMetalDrawable? = nil, wait: Bool = false, referenceCircle: Bool = false,
-                clockPreview: (instant: Date, showsDate: Bool, blend: Float)? = nil) throws -> Bool {
+                clockPreview: (instant: Date, showsDate: Bool, blend: Float)? = nil,
+                christmasPreview: (age: Double, blend: Float)? = nil) throws -> Bool {
         guard available.wait(timeout: wait ? .now()+5 : .now()) == .success else {
             if wait { throw AtlasError.unavailable("GPU neodpovědělo včas.") }
             return false
@@ -256,10 +379,31 @@ final class AtlasRenderer {
             uniforms.morph.x = 0; uniforms.orbit = .zero; uniforms.layout = SIMD4(0.93,0,0,0)
         }
         var nextClock = clock
+        var nextChristmas = christmas
+        var nextPendingClock = pendingClock, nextPendingChristmas = pendingChristmas
         if !referenceCircle {
-            nextClock.advance(step,seed: seed,settings: appearance.clock)
+            if nextPendingChristmas && !nextClock.isPresenting {
+                nextChristmas.showNow(seed: seed); nextPendingChristmas = false
+            }
+            if appearance.holidaysEnabled {
+                let date = Date(), minute = Int64(floor(date.timeIntervalSince1970/60))
+                if holidayMinute != minute {
+                    holidayIsChristmas = AtlasHolidays.isChristmas(on: date)
+                    holidayMinute = minute
+                }
+            }
+            nextChristmas.advance(step,seed: seed,enabled: appearance.holidaysEnabled && holidayIsChristmas,
+                                  blocked: nextClock.isPresenting || nextPendingClock)
+            if nextPendingClock && !nextChristmas.isPresenting {
+                nextClock.showNow(settings: appearance.clock); nextPendingClock = false
+            }
+            var clockSettings = appearance.clock
+            clockSettings.enabled = clockSettings.enabled && !nextChristmas.isPresenting && !nextPendingChristmas
+            nextClock.advance(step,seed: seed,settings: clockSettings)
             nextClock.apply(to: &uniforms,preview: clockPreview)
+            nextChristmas.apply(to: &uniforms,seed: seed,preview: christmasPreview)
         }
+        let segmentCount = appearance.density*8*AtlasField.strandCount+(uniforms.christmas.x>0 ? AtlasChristmas.decorationCount : 0)
         uniforms.style.x *= Float(backing)
         let byteCount = MemoryLayout<AtlasUniforms>.stride
         let drawsGeometry = step > 0 || needsClear
@@ -270,7 +414,7 @@ final class AtlasRenderer {
             compute.setBuffer(segments, offset: 0, index: 0)
             compute.setBytes(&uniforms, length: byteCount, index: 1)
             let group = advance.threadExecutionWidth
-            compute.dispatchThreadgroups(MTLSize(width: (settings.density*8*AtlasField.strandCount+group-1)/group, height: 1, depth: 1),
+            compute.dispatchThreadgroups(MTLSize(width: (segmentCount+group-1)/group, height: 1, depth: 1),
                                          threadsPerThreadgroup: MTLSize(width: group, height: 1, depth: 1))
             compute.endEncoding()
             let destination = textures[1-textureIndex]
@@ -290,7 +434,7 @@ final class AtlasRenderer {
             encoder.setVertexBuffer(segments, offset: 0, index: 0)
             encoder.setVertexBytes(&uniforms, length: byteCount, index: 1)
             encoder.setFragmentBytes(&uniforms, length: byteCount, index: 0)
-            encoder.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 6, instanceCount: settings.density*8*AtlasField.strandCount)
+            encoder.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 6, instanceCount: segmentCount)
             encoder.endEncoding()
             history = destination
         }
@@ -335,6 +479,7 @@ final class AtlasRenderer {
         if drawsGeometry {
             textureIndex = 1-textureIndex; needsClear = false
             elapsed = end; shapeElapsed = shapeEnd; clock = nextClock; frameCount += 1
+            christmas = nextChristmas; pendingClock = nextPendingClock; pendingChristmas = nextPendingChristmas
         }
         return true
     }

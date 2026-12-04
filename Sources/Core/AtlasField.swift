@@ -520,6 +520,8 @@ struct AtlasUniforms {
     var tint: SIMD4<Float>
     var clock: SIMD4<Float> = .zero
     var clockDigits: SIMD4<UInt32> = .zero
+    var christmas: SIMD4<Float> = .zero
+    var treeFrame: SIMD4<Float> = .zero
 }
 
 struct AtlasClockSettings: Codable, Equatable {
@@ -568,6 +570,7 @@ struct AtlasSettings: Codable {
     var glow: Double = 0.55
     var luminosity: Double = 1.35
     var clock = AtlasClockSettings()
+    var holidaysEnabled = false
 
     static let defaults = UserDefaults(suiteName: "cz.coolajz.ScreenSaver.Atlas")!
 
@@ -605,6 +608,7 @@ extension AtlasSettings {
         density = try values.decodeIfPresent(Int.self,forKey: .density) ?? 96
         lineWidth = try values.decodeIfPresent(Double.self,forKey: .lineWidth) ?? 0.6
         clock = try values.decodeIfPresent(AtlasClockSettings.self,forKey: .clock) ?? AtlasClockSettings()
+        holidaysEnabled = try values.decodeIfPresent(Bool.self,forKey: .holidaysEnabled) ?? false
         let savedLight = try values.decodeIfPresent(Double.self,forKey: .luminosity)
         luminosity = savedLight ?? 1.35
         if let savedGlow = try values.decodeIfPresent(Double.self,forKey: .glow) {

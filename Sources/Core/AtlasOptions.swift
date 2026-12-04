@@ -1,5 +1,9 @@
 import AppKit
 
+private final class AtlasOptionsDocument: NSView {
+    override var isFlipped: Bool { true }
+}
+
 /// Shared controls for the companion app, legacy saver and extension host.
 final class AtlasOptionsController: NSViewController {
     private let apply: (AtlasSettings) -> Void
@@ -8,6 +12,7 @@ final class AtlasOptionsController: NSViewController {
     private var sliders: [Int:NSSlider] = [:]
     private var settings = AtlasSettings.load()
     private var clockSwitch: NSSwitch?
+    private var christmasSwitch: NSSwitch?
     private var clockControls: [NSView] = []
     private let titles = ["Rychlost","Délka tvaru","Doznívání","Světelnost","Síla čáry","Záře","Nejdříve","Nejpozději","Jak dlouho"]
     private var values: [Double] {
@@ -56,13 +61,40 @@ final class AtlasOptionsController: NSViewController {
                 stack.addArrangedSubview(row); clockControls.append(row)
             }
         }
+        let christmasTitle = NSTextField(labelWithString: "Svátky")
+        christmasTitle.font = .systemFont(ofSize: 13,weight: .semibold)
+        let christmasToggle = NSSwitch()
+        christmasToggle.target = self; christmasToggle.action = #selector(toggleChristmas(_:))
+        christmasToggle.setAccessibilityLabel("Svátky")
+        christmasSwitch = christmasToggle
+        let christmasRow = NSStackView(views: [christmasTitle,christmasToggle])
+        christmasRow.spacing = 12; christmasRow.alignment = .centerY
+        stack.addArrangedSubview(christmasRow)
+        let christmasNote = NSTextField(wrappingLabelWithString: "Sezónní motivy podle českého kalendáře. Zatím advent a Vánoce (1.–30. prosince), náhodně po 12–18 minutách. Ruční ukázka je v nabídce Kresba.")
+        christmasNote.preferredMaxLayoutWidth = 286; christmasNote.textColor = .secondaryLabelColor
+        christmasNote.font = .systemFont(ofSize: 11)
+        stack.addArrangedSubview(christmasNote)
         if done != nil {
             let button = NSButton(title: "Hotovo",target: self,action: #selector(finish)); button.keyEquivalent = "\r"
             stack.addArrangedSubview(button)
         }
-        view = NSView(frame: NSRect(x: 0,y: 0,width: 334,height: done == nil ? 650 : 690))
-        stack.translatesAutoresizingMaskIntoConstraints = false; view.addSubview(stack)
-        NSLayoutConstraint.activate([stack.leadingAnchor.constraint(equalTo: view.leadingAnchor,constant: 24),stack.trailingAnchor.constraint(equalTo: view.trailingAnchor,constant: -24),stack.topAnchor.constraint(equalTo: view.topAnchor,constant: 22),stack.bottomAnchor.constraint(lessThanOrEqualTo: view.bottomAnchor,constant: -22)])
+        let availableHeight = (NSScreen.main?.visibleFrame.height ?? 900)-120
+        let height = min(done == nil ? 750.0 : 790.0,max(420,availableHeight))
+        view = NSView(frame: NSRect(x: 0,y: 0,width: 350,height: height))
+        let scroll = NSScrollView(frame: view.bounds)
+        scroll.autoresizingMask = [.width,.height]; scroll.hasVerticalScroller = true
+        scroll.drawsBackground = false
+        let document = AtlasOptionsDocument()
+        scroll.documentView = document; view.addSubview(scroll)
+        document.translatesAutoresizingMaskIntoConstraints = false
+        stack.translatesAutoresizingMaskIntoConstraints = false; document.addSubview(stack)
+        NSLayoutConstraint.activate([
+            document.widthAnchor.constraint(equalTo: scroll.contentView.widthAnchor),
+            stack.leadingAnchor.constraint(equalTo: document.leadingAnchor,constant: 24),
+            stack.trailingAnchor.constraint(equalTo: document.trailingAnchor,constant: -24),
+            stack.topAnchor.constraint(equalTo: document.topAnchor,constant: 22),
+            stack.bottomAnchor.constraint(equalTo: document.bottomAnchor,constant: -22)
+        ])
         preferredContentSize = view.frame.size
         refreshControls()
     }
@@ -71,6 +103,7 @@ final class AtlasOptionsController: NSViewController {
         refreshControls()
     }
     private func refreshControls() {
+        christmasSwitch?.state = settings.holidaysEnabled ? .on : .off
         clockSwitch?.state = settings.clock.enabled ? .on : .off
         clockControls.forEach { $0.isHidden = !settings.clock.enabled }
         for (index,value) in values.enumerated() { sliders[index]?.doubleValue = value; labels[index]?.stringValue = text(index,value) }
@@ -112,6 +145,10 @@ final class AtlasOptionsController: NSViewController {
     }
     @objc private func toggleClock(_ sender: NSSwitch) {
         settings.clock.enabled = sender.state == .on
+        settings.save(); apply(settings); refreshControls()
+    }
+    @objc private func toggleChristmas(_ sender: NSSwitch) {
+        settings.holidaysEnabled = sender.state == .on
         settings.save(); apply(settings); refreshControls()
     }
     @objc private func finish() { done?() }

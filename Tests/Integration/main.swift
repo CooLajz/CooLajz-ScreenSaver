@@ -72,8 +72,10 @@ print("Rozšíření splňuje runtime rozhraní ViewBridge.")
 
 let options = AtlasOptionsController(apply: { _ in },done: {})
 _ = options.view; options.view.layoutSubtreeIfNeeded()
-let stack = options.view.subviews.first as! NSStackView
-check(stack.fittingSize.height+44<=options.preferredContentSize.height,"Volby přesahují rozměry panelu.")
+let scroll = options.view.subviews.first as! NSScrollView
+let stack = scroll.documentView!.subviews.first as! NSStackView
+check(scroll.hasVerticalScroller && stack.fittingSize.width<=options.preferredContentSize.width,
+      "Volby nejsou přístupné posouváním nebo přesahují šířku panelu.")
 let clockSliders = stack.arrangedSubviews.compactMap { $0 as? NSStackView }.flatMap { $0.arrangedSubviews }.compactMap { $0 as? NSSlider }
 check(stack.arrangedSubviews.filter { $0 is NSSlider }.count == 6 && clockSliders.map(\.tag) == [6,7,8]
       && stack.arrangedSubviews.compactMap { $0 as? NSStackView }.flatMap { $0.arrangedSubviews }.contains { $0 is NSSwitch },

@@ -36,6 +36,7 @@ final class AtlasApp: NSObject, NSApplicationDelegate, NSWindowDelegate, NSToolb
             desktop = AtlasDesktopController(canvas: canvas,preview: window)
             desktop.onOptions = { [weak self] in self?.presentOptions() }
             desktop.onPause = { [weak self] in self?.togglePause() }
+            desktop.onChristmas = { [weak self] in self?.showChristmas() }
             desktop.onClock = { [weak self] in self?.showClock() }
             desktop.onNew = { [weak self] in self?.newJourney() }
             desktop.onShow = { [weak self] in self?.showWindow() }
@@ -68,6 +69,7 @@ final class AtlasApp: NSObject, NSApplicationDelegate, NSWindowDelegate, NSToolb
         let new = art.addItem(withTitle: "Nová kresba", action: #selector(newJourney), keyEquivalent: "n")
         new.keyEquivalentModifierMask = []
         art.addItem(withTitle: "Zobrazit čas a datum",action: #selector(showClock),keyEquivalent: "")
+        art.addItem(withTitle: "Zobrazit vánoční scénu",action: #selector(showChristmas),keyEquivalent: "")
         let full = art.addItem(withTitle: "Celá obrazovka", action: #selector(fullscreen), keyEquivalent: "f")
         full.keyEquivalentModifierMask = []
         let escape = art.addItem(withTitle: "Opustit celou obrazovku", action: #selector(leaveFullscreen), keyEquivalent: "\u{1b}")
@@ -109,6 +111,10 @@ final class AtlasApp: NSObject, NSApplicationDelegate, NSWindowDelegate, NSToolb
     @objc private func showClock() {
         guard renderer.settings.clock.enabled else { return }
         renderer.showClockNow()
+        if canvas.animationPaused { togglePause() }
+    }
+    @objc private func showChristmas() {
+        renderer.showChristmasNow()
         if canvas.animationPaused { togglePause() }
     }
     @objc private func newJourney() { renderer.restart(); saveJourney() }
@@ -207,6 +213,13 @@ if CommandLine.arguments.contains("--lighting-check") {
 if CommandLine.arguments.contains("--timing-check") {
     do { try AtlasChecks.timing(); exit(0) }
     catch { fputs("Kontrola časování selhala: \(error)\n",stderr); exit(1) }
+}
+if CommandLine.arguments.contains("--christmas-check") {
+    do {
+        let output = URL(fileURLWithPath: CommandLine.arguments.last!).standardizedFileURL
+        try AtlasChecks.christmas(output: output); exit(0)
+    }
+    catch { fputs("Kontrola vánoční scény selhala: \(error)\n",stderr); exit(1) }
 }
 if CommandLine.arguments.contains("--render-check") || CommandLine.arguments.contains("--geometry-gallery") {
     do { try AtlasChecks.run(gallery: CommandLine.arguments.contains("--geometry-gallery")); exit(0) }
