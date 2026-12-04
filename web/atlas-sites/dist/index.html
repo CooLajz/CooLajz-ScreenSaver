@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="cs">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#000000">
+  <meta name="description" content="Atlas – živá generativní kresba pro celou obrazovku.">
+  <title>Atlas · CooLajz ScreenSaver</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <canvas id="atlas" aria-label="Živá generativní kresba Atlas"></canvas>
+  <div id="error" role="alert" hidden></div>
+  <p id="notice" role="status" hidden></p>
+  <nav id="controls" aria-label="Ovládání spořiče">
+    <span class="brand">Atlas</span>
+    <button id="pause" aria-label="Pozastavit kresbu" title="Pozastavit · mezerník">Pozastavit</button>
+    <button id="new" title="Nová kresba · N">Nová kresba</button>
+    <button id="settings" aria-expanded="false" aria-controls="panel">Nastavení</button>
+    <button id="fullscreen" title="Celá obrazovka · F">Celá obrazovka</button>
+  </nav>
+  <section id="panel" aria-label="Nastavení kresby" hidden>
+    <div class="panel-heading"><h1>Vzhled kresby</h1><button id="close" aria-label="Zavřít nastavení">Zavřít</button></div>
+    <label for="speed">Rychlost <output id="speed-value"></output></label>
+    <input id="speed" type="range" min="1" max="10" step="0.1" value="1">
+    <label for="shapeDuration">Délka tvaru <output id="shapeDuration-value"></output></label>
+    <input id="shapeDuration" type="range" min="3" max="40" step="1" value="8">
+    <label for="trail">Doznívání <output id="trail-value"></output></label>
+    <input id="trail" type="range" min="0.15" max="3" step="0.05" value="0.55">
+    <label for="luminosity">Světelnost <output id="luminosity-value"></output></label>
+    <input id="luminosity" type="range" min="0.35" max="2.5" step="0.05" value="1.35">
+    <label for="lineWidth">Síla čáry <output id="lineWidth-value"></output></label>
+    <input id="lineWidth" type="range" min="0.4" max="1.2" step="0.05" value="0.6">
+    <label for="glow">Záře <output id="glow-value"></output></label>
+    <input id="glow" type="range" min="0" max="1" step="0.01" value="0.55">
+    <p>Ovládání se po 10 sekundách nečinnosti skryje. Pohybem myši ho znovu zobrazíte. Mezerníkem kresbu pozastavíte, klávesou N vytvoříte novou a klávesou F zapnete celou obrazovku.</p>
+    <a href="https://github.com/CooLajz/CooLajz-ScreenSaver" target="_blank" rel="noopener">Zdrojový kód · MIT</a>
+  </section>
+  <p id="status" role="status" class="sr-only"></p>
+  <script type="module" src="./app.js"></script>
+</body>
+</html>

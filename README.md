@@ -36,7 +36,9 @@ Rozšíření používá stejné neveřejné rozhraní `com.apple.screensaver` j
 - [AtlasPlayback.swift](Sources/Core/AtlasPlayback.swift) řídí tempo a pozastavení animace.
 - [AtlasRenderer.swift](Sources/Core/AtlasRenderer.swift) a [AtlasShaders.swift](Sources/Core/AtlasShaders.swift) vykreslují barevné stopy a záři přes Metal.
 
-Pro webový port vyjděte z generátoru tvarů a převeďte vykreslování z Metalu například do WebGL 2. Tento repozitář obsahuje nativní implementaci pro macOS.
+Webová implementace generativní kresby s WebGL 2 je ve složce [web/atlas-sites](web/atlas-sites/README.md). Lze ji spustit jako statický web a nasadit na hosting ChatGPT Sites.
+
+Provozovaná instance je na [coolajz-atlas.coolajz.chatgpt.site](https://coolajz-atlas.coolajz.chatgpt.site). Přístup se řídí sdílením projektu v Sites.
 
 ## Živé pozadí plochy
 
