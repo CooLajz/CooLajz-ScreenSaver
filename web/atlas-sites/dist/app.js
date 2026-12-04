@@ -1,12 +1,16 @@
-import {AtlasField} from './field.js';
+import {loadAtlasCore} from './core.js';
 import {AtlasRenderer} from './renderer.js';
 
 const canvas = document.querySelector('#atlas');
 const panel = document.querySelector('#panel');
 const status = document.querySelector('#status');
 const pauseButton = document.querySelector('#pause');
-const defaults = {speed: 1, shapeDuration: 8, trail: 0.55, luminosity: 1.35, lineWidth: 0.6, glow: 0.55};
-const settings = {...defaults};
+const defaults = {
+  speed: 1, shapeDuration: 8, trail: 0.55, luminosity: 1.35, lineWidth: 0.6, glow: 0.55,
+  earliest: 300, latest: 440, clockDuration: 15
+};
+const toggles = {clockEnabled: true, holidaysEnabled: false};
+const settings = {...defaults, ...toggles};
 const storageKey = 'atlas.web.v1';
 let saveAllowed = true;
 let elapsed = 0, shapeElapsed = 0, seed;
@@ -31,6 +35,10 @@ try {
       const input = document.getElementById(key), value = saved.settings?.[key];
       if (typeof value === 'number' && Number.isFinite(value)) settings[key] = Math.min(Number(input.max), Math.max(Number(input.min), value));
     }
+    for (const key of Object.keys(toggles)) {
+      if (typeof saved.settings?.[key] === 'boolean') settings[key] = saved.settings[key];
+    }
+    settings.latest = Math.max(settings.earliest, settings.latest);
     if (/^\d{1,20}$/.test(saved.seed) && BigInt(saved.seed) < (1n << 64n)) seed = saved.seed;
     if (Number.isFinite(saved.elapsed) && saved.elapsed >= 0 && saved.elapsed < 1e10) elapsed = saved.elapsed;
     if (Number.isFinite(saved.shapeElapsed) && saved.shapeElapsed >= 0 && saved.shapeElapsed < 1e10) shapeElapsed = saved.shapeElapsed;
@@ -38,10 +46,10 @@ try {
 } catch { /* Prohlížeč může místní úložiště blokovat. Kresba funguje i bez něj. */ }
 function save() {
   if (!saveAllowed) return;
-  try { localStorage.setItem(storageKey, JSON.stringify({version: 1, seed, elapsed, shapeElapsed, settings})); }
+  try { localStorage.setItem(storageKey, JSON.stringify({version: 1, seed, elapsed: core?.elapsed ?? elapsed, shapeElapsed: core?.shapeElapsed ?? shapeElapsed, settings})); }
   catch { /* Soukromé prohlížení a plné úložiště nebrání vykreslování. */ }
 }
-let field = new AtlasField(seed), renderer, frameId = null, previousTime = null;
+let core, renderer, frameId = null, previousTime = null;
 let paused = matchMedia('(prefers-reduced-motion: reduce)').matches;
 let contextLost = false, drawOnce = true;
 let idleTimer;
@@ -66,20 +74,14 @@ function fail(error) {
 function schedule() {
   if (frameId === null && !document.hidden && !contextLost && renderer) frameId = requestAnimationFrame(frame);
 }
-function renderSettings() {
-  return {...settings, speed: 0.1*settings.speed**2 + 0.9*settings.speed + 5,
-    lineWidth: settings.lineWidth*canvas.height/innerHeight};
-}
 function frame(time) {
   frameId = null;
   try {
     const resized = renderer.resize();
     const delta = previousTime === null ? 1/30 : Math.min(1/15, Math.max(0, (time - previousTime)/1000));
     previousTime = time;
-    const appearance = renderSettings();
-    if (!paused) { elapsed += delta*appearance.speed; shapeElapsed += delta*24/settings.shapeDuration; }
     const advance = !paused || drawOnce || resized;
-    const uniforms = field.uniforms(elapsed, shapeElapsed, canvas.width, canvas.height, appearance, delta);
+    const uniforms = core.frame(paused ? 0 : delta, canvas.width, canvas.height, canvas.height/innerHeight);
     renderer.render(uniforms, advance);
     drawOnce = false;
     if (!paused) schedule();
@@ -96,7 +98,7 @@ function refreshPause() {
 }
 function restart() {
   seed = randomSeed(); elapsed = 0; shapeElapsed = 0;
-  field = new AtlasField(seed); renderer?.clear();
+  core?.reset(seed, elapsed, shapeElapsed); renderer?.clear();
   drawOnce = true; previousTime = null; schedule(); save();
   status.textContent = 'Nová kresba.';
 }
@@ -124,23 +126,54 @@ document.querySelector('#new').addEventListener('click', restart);
 document.querySelector('#fullscreen').addEventListener('click', fullscreen);
 document.querySelector('#settings').addEventListener('click', () => setPanel(panel.hidden));
 document.querySelector('#close').addEventListener('click', () => setPanel(false));
+function showScene(scene) {
+  if (!core) return;
+  setPanel(false);
+  if (paused) togglePause();
+  scene();
+  status.textContent = 'Spouští se ukázka.';
+}
+document.querySelector('#showClock').addEventListener('click', () => showScene(() => core.showClock()));
+document.querySelector('#showChristmas').addEventListener('click', () => showScene(() => core.showChristmas()));
 document.addEventListener('fullscreenchange', () => {
   document.querySelector('#fullscreen').textContent = document.fullscreenElement ? 'Zpět do okna' : 'Celá obrazovka';
 });
 const format = (key, value) => {
   if (key === 'speed') return value.toLocaleString('cs-CZ', {maximumFractionDigits: 1}) + '×';
-  if (key === 'shapeDuration' || key === 'trail') return value.toLocaleString('cs-CZ', {maximumFractionDigits: 2}) + ' s';
+  if (['shapeDuration', 'trail', 'earliest', 'latest', 'clockDuration'].includes(key)) return value.toLocaleString('cs-CZ', {maximumFractionDigits: 2}) + ' s';
   if (key === 'lineWidth') return value.toLocaleString('cs-CZ', {maximumFractionDigits: 2});
   return Math.round(value*100) + ' %';
 };
+function refreshInputs() {
+  for (const key of Object.keys(defaults)) {
+    document.getElementById(key).value = settings[key];
+    document.getElementById(key + '-value').value = format(key, settings[key]);
+  }
+  for (const key of Object.keys(toggles)) document.getElementById(key).checked = settings[key];
+  document.getElementById('clockOptions').hidden = !settings.clockEnabled;
+  document.getElementById('showClock').disabled = !settings.clockEnabled;
+}
 for (const key of Object.keys(defaults)) {
-  const input = document.getElementById(key), output = document.getElementById(key + '-value');
-  input.value = settings[key]; output.value = format(key, settings[key]);
+  const input = document.getElementById(key);
   input.addEventListener('input', () => {
-    settings[key] = Number(input.value); output.value = format(key, settings[key]);
+    settings[key] = Number(input.value);
+    if (key === 'earliest') settings.latest = Math.max(settings.latest, settings.earliest);
+    if (key === 'latest') settings.earliest = Math.min(settings.latest, settings.earliest);
+    refreshInputs();
+    core?.configure(settings);
     save(); schedule();
   });
 }
+for (const key of Object.keys(toggles)) {
+  const input = document.getElementById(key);
+  input.addEventListener('change', () => {
+    settings[key] = input.checked;
+    refreshInputs();
+    core?.configure(settings);
+    save(); schedule();
+  });
+}
+refreshInputs();
 document.addEventListener('keydown', event => {
   if (event.key === 'Tab') keyboardNavigation = true;
   showControls();
@@ -179,5 +212,11 @@ canvas.addEventListener('webglcontextrestored', () => {
 });
 setInterval(save, 15000);
 refreshPause(); showControls();
-try { renderer = new AtlasRenderer(canvas); schedule(); }
+try {
+  core = await loadAtlasCore();
+  core.reset(seed, elapsed, shapeElapsed);
+  core.configure(settings);
+  renderer = new AtlasRenderer(canvas);
+  schedule();
+}
 catch (error) { fail(error); }

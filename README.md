@@ -32,13 +32,11 @@ Rozšíření používá stejné neveřejné rozhraní `com.apple.screensaver` j
 
 ## Použití kresby v jiném projektu
 
-- [AtlasField.swift](Sources/Core/AtlasField.swift) generuje obrysy, harmonická vlákna a jejich proměny v čase.
-- [AtlasPlayback.swift](Sources/Core/AtlasPlayback.swift) řídí tempo a pozastavení animace.
-- [AtlasRenderer.swift](Sources/Core/AtlasRenderer.swift) a [AtlasShaders.swift](Sources/Core/AtlasShaders.swift) vykreslují barevné stopy a záři přes Metal.
+Složka [Sources/AtlasCore](Sources/AtlasCore) obsahuje společný generátor tvarů, animaci, načasování hodin a svátků i definici vláken a světla v shaderech. macOS kompiluje jádro přímo do aplikace. Web používá stejné Swiftové zdroje jako modul WebAssembly a stejný shader převedený do GLSL ES.
 
-Webová implementace generativní kresby s WebGL 2 je ve složce [web/atlas-sites](web/atlas-sites/README.md). Lze ji spustit jako statický web a nasadit na hosting ChatGPT Sites.
+Obě verze mají vlastní ovládání, ukládání a přístup ke grafice. macOS vykresluje přes Metal a web přes WebGL 2. Při vytváření dalšího portu použijte společné jádro a doplňte adaptér pro platformu.
 
-Provozovaná instance je na [coolajz-atlas.coolajz.chatgpt.site](https://coolajz-atlas.coolajz.chatgpt.site). Přístup se řídí sdílením projektu v Sites.
+Návod pro místní sestavení a nasazení najdete u [webové verze](web/atlas-sites/README.md). Provozovaná instance je na [coolajz-atlas.coolajz.chatgpt.site](https://coolajz-atlas.coolajz.chatgpt.site). Přístup se řídí sdílením projektu v Sites.
 
 ## Živé pozadí plochy
 

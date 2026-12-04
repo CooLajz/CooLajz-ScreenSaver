@@ -2,3 +2,5 @@ node_modules/
 .sites/
 !dist/
 !dist/**
+dist/atlas.wasm
+dist/atlas-shader.js

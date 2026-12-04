@@ -1,4 +1,11 @@
-import {header, geometry} from './shaders.js';
+import {atlasShader, decorationCount} from './atlas-shader.js';
+
+const header = `#version 300 es
+precision highp float;
+precision highp int;
+` + atlasShader + `
+uniform Uniforms u;
+`;
 
 const fullVertex = `#version 300 es
 precision highp float;
@@ -8,56 +15,27 @@ void main() {
   uv = p;
   gl_Position = vec4(p*2.0-1.0, 0, 1);
 }`;
-const lineVertex = header + geometry + `
+const lineVertex = header + `
 out vec2 local;
 flat out float segmentLength;
-flat out vec3 appearance;
+flat out vec4 appearance;
+uniform float deposition;
 void main() {
-  uint count = uint(style.w)*8u;
-  uint layer = uint(gl_InstanceID)/count;
-  uint sampleIndex = uint(gl_InstanceID)%count;
-  float phi = float(sampleIndex)/float(count)*6.28318530718;
-  float next = float(sampleIndex+1u)/float(count)*6.28318530718;
-  vec2 a = figure(phi,layer)*viewport.y*0.5 + viewport.xy*0.5;
-  vec2 b = figure(next,layer)*viewport.y*0.5 + viewport.xy*0.5;
-  float q = layer == 0u ? 0.0 : float(layer-1u)/(weave.x-2.0);
-  float hue = fract(float(sampleIndex)/float(count)+tint.x+q*0.08);
-  float accent = pow(0.5+0.5*cos(phi*2.0-phase.w*4.0),8.0);
-  float energy = layer == 0u ? 0.11 : 0.25/(weave.x-1.0);
-  float snow = mix(sourceShape.x == 10.0 ? 1.0 : 0.0, targetShape.x == 10.0 ? 1.0 : 0.0, morph.x);
-  energy *= mix(1.0,layer == 0u ? 0.72 : 0.50,snow);
-  // Energie je nezávislá na frekvenci obnovování obrazovky.
-  energy *= viewport.w*30.0;
-  vec2 d = b-a;
-  float len = max(length(d),0.001);
-  vec2 direction = d/len;
-  vec2 normal = vec2(-direction.y,direction.x);
-  float extent = max(1.5,style.x*2.0);
-  const vec2 corners[6] = vec2[6](vec2(0,-1),vec2(1,-1),vec2(0,1),vec2(0,1),vec2(1,-1),vec2(1,1));
-  vec2 corner = corners[gl_VertexID];
-  float longitudinal = mix(-extent,len+extent,corner.x);
-  vec2 pixel = a+direction*longitudinal+normal*corner.y*extent;
-  gl_Position = vec4(pixel/viewport.xy*vec2(2,-2)+vec2(-1,1),0,1);
-  local = vec2(longitudinal,corner.y*extent);
-  segmentLength = len;
-  appearance = vec3(hue,energy,accent);
+  Segment segment = atlasSegment(uint(gl_InstanceID),u);
+  AtlasVertex vertex = lineQuad(uint(gl_VertexID),segment,u);
+  gl_Position = vertex.position;
+  local = vertex.local;
+  segmentLength = vertex.segmentLength;
+  appearance = segment.appearance;
+  appearance.y *= deposition;
 }`;
 const lineFragment = header + `
 in vec2 local;
 flat in float segmentLength;
-flat in vec3 appearance;
+flat in vec4 appearance;
 out vec4 color;
 void main() {
-  float distance = abs(local.y), radius = style.x*0.5;
-  float core = 1.0-smoothstep(max(0.0,radius-0.55),radius+0.55,distance);
-  float hotRadius = radius*0.35;
-  float hot = 1.0-smoothstep(max(0.0,hotRadius-0.4),hotRadius+0.4,distance);
-  float along = clamp(min(local.x+0.5,segmentLength-local.x+0.5),0.0,1.0);
-  vec3 rgb = clamp(abs(fract(appearance.x+vec3(0,2.0/3.0,1.0/3.0))*6.0-3.0)-1.0,0.0,1.0);
-  rgb = mix(vec3(0.16),rgb,0.84);
-  vec3 body = rgb*core*1.8;
-  vec3 centre = mix(rgb,vec3(1),0.58)*hot*(0.25+appearance.z*0.45);
-  color = vec4((body+centre)*appearance.y*along,0);
+  color = shadeLine(local,segmentLength,appearance,u.style.x,u.tint.z);
 }`;
 const fragmentHeader = `#version 300 es
 precision highp float;
@@ -65,43 +43,34 @@ in vec2 uv;
 uniform sampler2D source;
 out vec4 color;
 `;
-const fadeFragment = fragmentHeader + `
-uniform float decay;
+const sharedFragmentHeader = header + fragmentHeader.slice(fragmentHeader.indexOf('in vec2 uv;'));
+const fadeFragment = sharedFragmentHeader + `
 uniform float quantization;
-void main() { color = vec4(max(texture(source,uv).rgb*decay-quantization,vec3(0)),1); }`;
-const extractFragment = fragmentHeader + `
+void main() { color = vec4(max(texture(source,uv).rgb*exp(-u.viewport.w/trailDuration(u))-quantization,vec3(0)),1); }`;
+const extractFragment = sharedFragmentHeader + `
 void main() {
   vec2 pixel = 1.0/vec2(textureSize(source,0));
   vec3 light = vec3(0);
   for (int y=-1; y<=1; y+=2) { for (int x=-1; x<=1; x+=2) {
     vec3 sampleLight = texture(source,uv+vec2(x,y)*pixel).rgb;
-    float peak = max(sampleLight.r,max(sampleLight.g,sampleLight.b));
-    light += sampleLight*max(peak-0.11,0.0)/max(peak,0.0001);
+    light += bloomSample(sampleLight);
   }}
   color = vec4(light*0.25,1);
 }`;
-const blurFragment = fragmentHeader + `
+const blurFragment = sharedFragmentHeader + `
 uniform vec2 stepSize;
 void main() {
-  const float weights[5] = float[5](0.22702703,0.19459459,0.12162162,0.05405405,0.01621622);
-  vec3 sum = texture(source,uv).rgb*weights[0];
+  vec3 sum = texture(source,uv).rgb*bloomWeights[0];
   for (int i=1; i<5; i++) {
-    sum += (texture(source,uv+stepSize*float(i)).rgb+texture(source,uv-stepSize*float(i)).rgb)*weights[i];
+    sum += (texture(source,uv+stepSize*float(i)).rgb+texture(source,uv-stepSize*float(i)).rgb)*bloomWeights[i];
   }
   color = vec4(sum,1);
 }`;
-const displayFragment = fragmentHeader + `
+const displayFragment = sharedFragmentHeader + `
 uniform sampler2D nearLight;
 uniform sampler2D farLight;
-uniform float glow;
-uniform float luminosity;
 void main() {
-  vec3 light = (texture(source,uv).rgb+glow*(texture(nearLight,uv).rgb*1.8+texture(farLight,uv).rgb*0.55))*luminosity;
-  float peak = max(light.r,max(light.g,light.b));
-  float mapped = clamp((peak*(2.51*peak+0.03))/(peak*(2.43*peak+0.59)+0.14),0.0,1.0);
-  vec3 linear = light*(mapped/max(peak,0.0001));
-  vec3 srgb = mix(1.055*pow(linear,vec3(1.0/2.4))-0.055,linear*12.92,lessThanEqual(linear,vec3(0.0031308)));
-  color = vec4(srgb,1);
+  color = displayLight(texture(source,uv).rgb,texture(nearLight,uv).rgb,texture(farLight,uv).rgb,u);
 }`;
 
 export class AtlasRenderer {
@@ -199,22 +168,30 @@ export class AtlasRenderer {
     configure();
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   }
+  uniforms(program, values) {
+    for (const [name, value] of Object.entries(values)) {
+      const location = program.location('u.' + name);
+      if (value instanceof Uint32Array) this.gl.uniform4uiv(location, value);
+      else this.gl.uniform4fv(location, value);
+    }
+  }
   render(uniforms, advance = true) {
     const gl = this.gl;
     let history = this.history[this.frame % 2];
     if (advance) {
       const destination = this.history[(this.frame + 1) % 2];
       this.pass(this.fade, history, destination, () => {
-        gl.uniform1f(this.fade.location('decay'), Math.exp(-uniforms.viewport[3]/uniforms.style[1]));
+        this.uniforms(this.fade, uniforms);
         // RGBA8 musí dojít až k černé i přes zaokrouhlování při ukládání.
         gl.uniform1f(this.fade.location('quantization'), this.hdr ? 0 : 0.5/255);
       });
       gl.useProgram(this.lines.program);
-      for (const [name, value] of Object.entries(uniforms)) gl.uniform4fv(this.lines.location(name), value);
+      this.uniforms(this.lines, uniforms);
+      gl.uniform1f(this.lines.location('deposition'), (uniforms.viewport[3] || 1/30)*30);
       gl.enable(gl.BLEND);
       gl.blendEquation(gl.FUNC_ADD);
       gl.blendFunc(gl.ONE, gl.ONE);
-      gl.drawArraysInstanced(gl.TRIANGLES, 0, 6, 96*8*14);
+      gl.drawArraysInstanced(gl.TRIANGLES, 0, 6, uniforms.style[3]*8*uniforms.weave[0]+(uniforms.christmas[0] > 0 ? decorationCount : 0));
       gl.disable(gl.BLEND);
       this.frame++;
       history = destination;
@@ -230,8 +207,7 @@ export class AtlasRenderer {
     this.pass(this.display, history, null, () => {
       this.texture(this.display, 'nearLight', near, 1);
       this.texture(this.display, 'farLight', far, 2);
-      gl.uniform1f(this.display.location('glow'), uniforms.tint[2]);
-      gl.uniform1f(this.display.location('luminosity'), uniforms.tint[1]);
+      this.uniforms(this.display, uniforms);
     });
   }
 }

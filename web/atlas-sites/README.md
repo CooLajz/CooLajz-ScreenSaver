@@ -1,31 +1,32 @@
 # Atlas pro web a ChatGPT Sites
 
-Samostatný statický web s WebGL 2. Otevře kresbu přes celou plochu stránky a nabízí pauzu, novou kresbu, celou obrazovku a nastavení rychlosti, délky tvaru, doznívání, světelnosti, síly čáry a záře. Menu se při pohybu myši zobrazí a po 10 sekundách nečinnosti plynule zmizí. Otevřené nastavení a ovládání klávesnicí zůstávají přístupné.
+Web zobrazuje živou kresbu přes celou plochu stránky a nabízí pauzu, novou kresbu, celou obrazovku a nastavení vzhledu. Menu se při pohybu myši zobrazí a po 10 sekundách nečinnosti plynule zmizí. V nastavení můžete rovnou spustit hodiny s místním časem a datem nebo ukázku vánoční scény. Automatické hodiny jsou zapnuté ve výchozím stavu. Automatickou vánoční scénu lze zapnout pro období od 1. do 30. prosince.
 
-## Místní spuštění
+## Místní sestavení
+
+Použijte odpovídající verze [kompilátoru Swift a Swift SDK pro WebAssembly](https://www.swift.org/documentation/articles/wasm-getting-started.html), [WASI SDK](https://github.com/WebAssembly/wasi-sdk) a Python 3. Sestavení bylo ověřeno se Swift 6.4.2 a WASI SDK 34.
 
 Z kořene repozitáře spusťte
 
 ```sh
-python3 -m http.server 8765 --directory web/atlas-sites/dist
+ATLAS_SWIFT_SDK=/cesta/k/wasm32-unknown-wasip1 \
+ATLAS_WASI_CLANG=/cesta/k/wasi-sdk/bin/clang++ \
+./script/build_web.sh
+python3 -m http.server 8765 --bind 127.0.0.1 --directory web/atlas-sites/dist
 ```
 
-Poté otevřete <http://localhost:8765>. Soubory ve složce `dist` jsou přímo zdrojovým kódem stránky. Web používá standardní JavaScriptové moduly a běží bez sestavování a bez instalace balíčků.
+Otevřete <http://localhost:8765>. Pokud kompilátor není v cestě, nastavte `ATLAS_SWIFTC`. Skript vygeneruje `atlas.wasm` a `atlas-shader.js`. Hotovou složku `dist` obslouží běžný statický hosting bez serverové aplikace. Modul v Node.js ověříte příkazem `node Tests/Web/core.mjs`.
+
+## Společné jádro
+
+Swiftový adresář `Sources/AtlasCore` obsahuje generátor tvarů, čas kresby, společné nastavení, přechody hodin a vánoční scény a definici kresby pro GPU. `Sources/Web/AtlasWasm.swift` zpřístupňuje jádro prohlížeči přes malé C ABI. JavaScript předává místní čas, velikost obrazu a nastavení, čte parametry snímku a řídí WebGL 2. Dvě obrazové textury uchovávají stopy, menší textury vytvářejí záři.
+
+Při podpoře plovoucích renderovacích textur a jejich blendování se používá HDR akumulace. Ostatní GPU používají omezený jasový rozsah RGBA8. Rozlišení vykreslování je omezené na přibližně 3,7 milionu pixelů. Podoba čar a záře může záviset na GPU. Přepnutí na celou obrazovku vyžaduje kliknutí nebo klávesovou zkratku uživatele.
+
+Nastavení a průběh se uchovávají v prohlížeči pod klíčem `atlas.web.v1`. Starší uložené kresby se načtou s novými volbami hodin a svátků ve výchozím nastavení. Nepodporovaný formát se ohlásí a zachová bez přepsání.
 
 ## Nasazení na Sites
 
-Soubor `.openai/hosting.json` obsahuje identifikátor vytvořeného projektu a nastavení statického hostingu. Kořenem projektu Sites je tato složka a publikovaným adresářem je `dist`. Při vytváření vlastní kopie použijte identifikátor svého nového projektu Sites. Publikaci provedete nástroji Sites nad uloženou verzí zdrojového kódu a archivem obsahujícím `.openai/hosting.json` a `dist`.
-
-## Převzetí do jiného projektu
-
-- `dist/field.js` převádí generátor, pseudonáhodné cíle a řízení pohybu z `Sources/Core/AtlasField.swift`. Používá stejné 64bitové hashování přes `BigInt`.
-- `dist/shaders.js` a `dist/renderer.js` převádějí geometrii a vykreslování vláken z Metalu do WebGL 2. Dvě obrazové textury uchovávají stopy, menší textury vytvářejí záři.
-- `dist/app.js` obsahuje ovládání, automatické skrývání menu, pozastavení ve skryté kartě a místní ukládání nastavení a průběhu.
-
-Webová verze převádí generativní kresbu se všemi 14 rodinami profilů. Automatické hodiny a vánoční scéna jsou zatím dostupné v nativní verzi pro macOS.
-
-Na zařízení je potřeba WebGL 2 a zapnutá hardwarová akcelerace. Při podpoře plovoucích renderovacích textur a jejich blendování se používá HDR akumulace. Ostatní GPU používají omezený jasový rozsah RGBA8. Rozlišení vykreslování je omezené na přibližně 3,7 milionu pixelů. Podoba čar a záře může záviset na GPU. Přepnutí na celou obrazovku vyžaduje kliknutí nebo klávesovou zkratku uživatele.
-
-Nastavení a průběh se uchovávají pouze v aktuálním prohlížeči. První webový formát má vlastní klíč `atlas.web.v1`. Nepodporovaný formát se ohlásí a zachová bez přepsání. Pokud prohlížeč blokuje místní ukládání, kresba pokračuje s nastavením pro aktuální relaci.
+Soubor `.openai/hosting.json` obsahuje identifikátor vytvořeného projektu a nastavení statického hostingu. Publikuje se složka `dist` včetně vygenerovaného modulu a shaderu. Při vytváření vlastní kopie použijte identifikátor svého projektu Sites. Publikaci provedete nástroji Sites nad uloženou verzí zdrojového kódu a archivem s manifestem a složkou `dist`.
 
 Licence MIT je přiložená v `dist/LICENSE.txt`.

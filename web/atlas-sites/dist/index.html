@@ -20,7 +20,7 @@
     <button id="fullscreen" title="Celá obrazovka · F">Celá obrazovka</button>
   </nav>
   <section id="panel" aria-label="Nastavení kresby" hidden>
-    <div class="panel-heading"><h1>Vzhled kresby</h1><button id="close" aria-label="Zavřít nastavení">Zavřít</button></div>
+    <div class="panel-heading"><h1>Nastavení Atlasu</h1><button id="close" aria-label="Zavřít nastavení">Zavřít</button></div>
     <label for="speed">Rychlost <output id="speed-value"></output></label>
     <input id="speed" type="range" min="1" max="10" step="0.1" value="1">
     <label for="shapeDuration">Délka tvaru <output id="shapeDuration-value"></output></label>
@@ -33,6 +33,23 @@
     <input id="lineWidth" type="range" min="0.4" max="1.2" step="0.05" value="0.6">
     <label for="glow">Záře <output id="glow-value"></output></label>
     <input id="glow" type="range" min="0" max="1" step="0.01" value="0.55">
+    <fieldset>
+      <legend>Hodiny a svátky</legend>
+      <label class="toggle"><input id="clockEnabled" type="checkbox" checked> Automatické hodiny</label>
+      <div id="clockOptions">
+        <label for="earliest">Nejdříve za <output id="earliest-value"></output></label>
+        <input id="earliest" type="range" min="30" max="1800" step="5" value="300">
+        <label for="latest">Nejpozději za <output id="latest-value"></output></label>
+        <input id="latest" type="range" min="30" max="1800" step="5" value="440">
+        <label for="clockDuration">Délka zobrazení <output id="clockDuration-value"></output></label>
+        <input id="clockDuration" type="range" min="8" max="90" step="1" value="15">
+      </div>
+      <label class="toggle"><input id="holidaysEnabled" type="checkbox"> Vánoční scéna od 1. do 30. prosince</label>
+      <div class="scene-buttons">
+        <button id="showClock">Zobrazit hodiny</button>
+        <button id="showChristmas">Ukázka Vánoc</button>
+      </div>
+    </fieldset>
     <p>Ovládání se po 10 sekundách nečinnosti skryje. Pohybem myši ho znovu zobrazíte. Mezerníkem kresbu pozastavíte, klávesou N vytvoříte novou a klávesou F zapnete celou obrazovku.</p>
     <a href="https://github.com/CooLajz/CooLajz-ScreenSaver" target="_blank" rel="noopener">Zdrojový kód · MIT</a>
   </section>

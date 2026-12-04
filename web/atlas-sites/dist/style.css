@@ -30,3 +30,9 @@ a { color: #b8c5ff; font-size: .875rem; text-underline-offset: .25rem; }
   section { bottom: 8rem; max-height: calc(100dvh - 9rem); }
 }
 @media (prefers-reduced-motion: reduce) { nav { transition: none; } }
+fieldset { margin: 0; padding: 1rem 0 0; border: 0; border-top: 1px solid #3b3d47; }
+legend { padding-right: .5rem; font-size: .95rem; }
+.toggle { justify-content: flex-start; align-items: center; gap: .55rem; margin-bottom: 1rem; }
+input[type=checkbox] { width: 1rem; height: 1rem; margin: 0; accent-color: #adb7f7; }
+.scene-buttons { display: flex; flex-wrap: wrap; gap: .5rem; }
+button:disabled { opacity: .5; cursor: default; }
