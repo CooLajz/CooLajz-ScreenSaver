@@ -1,6 +1,6 @@
 # Atlas · CooLajz ScreenSaver
 
-Experimentální spořič pro macOS 13 a novější. Jemné barevné čáry společně proměňují kruhy, hvězdice, mnohoúhelníky, osmičky, listové tvary, astroidy a zaoblené čtverce. Generativní ornament má vlastní proměnlivou strukturu, rozvíjí se za obrys a vrací dovnitř. Černé pozadí zůstává součástí kompozice.
+Generativní spořič pro macOS 13 a novější. Jemné barevné čáry společně proměňují kruhy, hvězdice, mnohoúhelníky, osmičky, listové tvary, astroidy a zaoblené čtverce. Generativní ornament má vlastní proměnlivou strukturu, rozvíjí se za obrys a vrací dovnitř. Černé pozadí zůstává součástí kompozice.
 
 ARose inspiroval jemnost, barevnost a princip společně řízených parametrů. Atlas mapuje proměnlivé harmonické pole do otevřených i uzavřených geometrických profilů. Všechna vlákna sdílejí společné pole a dvojici aktuálních obrysů; ornament a morphování hlavního tvaru mají nezávislé časové průběhy.
 
@@ -22,7 +22,7 @@ S nainstalovaným Xcode spusťte:
 ./script/build_and_run.sh
 ```
 
-Výstupem jsou `dist/CooLajz ScreenSaver.app` s vloženým rozšířením `AtlasExtension.appex` a kompatibilní `dist/Atlas.saver`. Aplikace otevře živý náhled. Jde o místní vývojové sestavení s ad hoc podpisem, zatím bez notarizovaného instalačního balíčku.
+Výstupem jsou `dist/CooLajz ScreenSaver.app` s vloženým rozšířením `AtlasExtension.appex` a kompatibilní `dist/Atlas.saver`. Aplikace otevře živý náhled. Jde o místní vývojové sestavení s ad hoc podpisem. Podepsaná distribuce v DMG se připravuje samostatně podle [postupu vydání](docs/releases.md).
 
 Pro samotné sestavení bez spuštění použijte `./script/build_and_run.sh --build`.
 

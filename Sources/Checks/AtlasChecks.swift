@@ -68,7 +68,7 @@ enum AtlasChecks {
         try FileManager.default.createDirectory(at: output,withIntermediateDirectories: true)
         let legacy = Data(#"{"speed":1.2,"trail":0.8,"density":96,"lineWidth":0.5,"glow":0.35}"#.utf8)
         let migrated = try JSONDecoder().decode(AtlasSettings.self,from: legacy).validated
-        try require(migrated.glow == 1 && migrated.speed == 6 && migrated.trail == 0.8 && migrated.lineWidth == 0.5,"Migrace změnila polohu nastavení.")
+        try require(migrated.glow == 0.35 && migrated.speed == 6 && migrated.trail == 0.8 && migrated.lineWidth == 0.5,"Částečné nastavení nepoužilo aktuální rozsah záře.")
         let restored = try JSONDecoder().decode(AtlasSettings.self,from: JSONEncoder().encode(migrated))
         try require(restored.glow == migrated.glow && restored.luminosity == migrated.luminosity,"Opakované načtení znovu převedlo záři.")
 

@@ -72,12 +72,7 @@ extension AtlasSettings {
         lineWidth = try values.decodeIfPresent(Double.self,forKey: .lineWidth) ?? 0.6
         clock = try values.decodeIfPresent(AtlasClockSettings.self,forKey: .clock) ?? AtlasClockSettings()
         holidaysEnabled = try values.decodeIfPresent(Bool.self,forKey: .holidaysEnabled) ?? false
-        let savedLight = try values.decodeIfPresent(Double.self,forKey: .luminosity)
-        luminosity = savedLight ?? 1.35
-        if let savedGlow = try values.decodeIfPresent(Double.self,forKey: .glow) {
-            // The old slider's full travel was 0...0.35. Preserve its position
-            // on the new 0...1 range without resetting the remaining settings.
-            glow = savedLight == nil ? savedGlow/0.35 : savedGlow
-        } else { glow = 0.55 }
+        luminosity = try values.decodeIfPresent(Double.self,forKey: .luminosity) ?? 1.35
+        glow = try values.decodeIfPresent(Double.self,forKey: .glow) ?? 0.55
     }
 }

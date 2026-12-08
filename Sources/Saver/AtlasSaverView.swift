@@ -20,8 +20,8 @@ final class AtlasSaverView: ScreenSaverView {
         do {
             let defaults = AtlasSettings.defaults
             let seed = defaults.string(forKey: "saver."+AtlasField.journeySeedKey).flatMap(UInt64.init)
-                ?? defaults.string(forKey: AtlasField.journeySeedKey).flatMap(UInt64.init) ?? .random(in: 1...UInt64.max)
-            let time = defaults.object(forKey: "saver."+AtlasField.journeyTimeKey) as? Double ?? defaults.double(forKey: AtlasField.journeyTimeKey)
+                ?? .random(in: 1...UInt64.max)
+            let time = defaults.double(forKey: "saver."+AtlasField.journeyTimeKey)
             let shape = defaults.object(forKey: "saver."+AtlasField.journeyShapeTimeKey) as? Double
             let renderer = try AtlasRenderer(seed: seed,elapsed: time,shapeElapsed: shape)
             let canvas = AtlasView(frame: bounds,renderer: renderer)

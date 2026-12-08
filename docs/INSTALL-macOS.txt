@@ -1,0 +1,32 @@
+Atlas ScreenSaver 1.0.0 — macOS
+
+Česky
+1. Přetáhněte CooLajz ScreenSaver.app do složky Aplikace.
+2. Spusťte aplikaci jednou z Aplikací.
+3. V nabídce Kresba otevřete Nastavení systémového spořiče a vyberte Atlas.
+4. Živé pozadí zapnete v nabídce Kresba. Ovládání potom najdete pod ikonou jisker v horní liště.
+5. Hodiny a sezónní motivy zapnete nebo upravíte v nastavení kresby.
+
+Aplikace vyžaduje macOS 13+. Vložený systémový spořič používá macOS 14+.
+Na macOS 13 nabídka nastavení otevře přiloženou kompatibilní variantu .saver.
+Balíček obsahuje arm64 i x86_64; skutečné hardwarové ověření proběhlo na Apple Silicon.
+Atlas neobsahuje automatické aktualizace. Novou verzi stáhněte ručně z GitHub Releases.
+macOS může v horní liště zobrazovat původní systémovou tapetu i nad živým pozadím.
+Před odinstalováním ukončete živé pozadí a vyberte jiný systémový spořič.
+Potom aplikaci přesuňte do Koše.
+
+English
+1. Drag CooLajz ScreenSaver.app to Applications.
+2. Launch it once from Applications.
+3. Choose Kresba → Nastavení systémového spořiče… and select Atlas.
+4. Enable Živé pozadí plochy for desktop mode; control it from the sparkles menu bar icon.
+5. Adjust the clock and seasonal scenes in the drawing settings.
+
+Requires macOS 13+; the embedded system screen saver requires macOS 14+.
+On macOS 13, the settings menu opens the included classic .saver.
+Universal arm64/x86_64 binary; hardware validation has been on Apple Silicon.
+No automatic updater is included. Download future versions manually from GitHub Releases.
+macOS may show the original system wallpaper behind the menu bar above the live desktop.
+Before uninstalling, stop desktop mode and select another system screen saver, then move the app to Trash.
+
+https://github.com/CooLajz/CooLajz-ScreenSaver/releases
