@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="326" height="62" viewBox="0 0 326 62" role="img" aria-labelledby="title">
+  <title id="title">Spustit živou ukázku Atlasu</title>
+  <defs>
+    <linearGradient id="background" x2="1" y2="1">
+      <stop stop-color="#122038"/>
+      <stop offset="1" stop-color="#17132b"/>
+    </linearGradient>
+    <radialGradient id="aura" cx=".135" cy=".5" r=".22">
+      <stop stop-color="#3451a4" stop-opacity=".56"/>
+      <stop offset="1" stop-color="#3451a4" stop-opacity="0"/>
+    </radialGradient>
+    <path id="filament" d="M-23 0C-17-12 5-9 20-3S15 15 0 8-17-11-23 0Z"/>
+  </defs>
+  <rect x=".75" y=".75" width="324.5" height="60.5" rx="13" fill="url(#background)" stroke="#6b76a0" stroke-width="1.5"/>
+  <rect x="1.5" y="1.5" width="323" height="59" rx="12" fill="url(#aura)"/>
+  <g transform="translate(40 31) scale(.93)" fill="none" stroke-width=".92" opacity=".96">
+    <use href="#filament" stroke="#83e9ff"/>
+    <use href="#filament" stroke="#76c0ff" transform="rotate(26)"/>
+    <use href="#filament" stroke="#a49cff" transform="rotate(52)"/>
+    <use href="#filament" stroke="#cf9bf9" transform="rotate(78)"/>
+    <use href="#filament" stroke="#ff9ed7" transform="rotate(104)"/>
+    <use href="#filament" stroke="#b48bff" transform="rotate(130)"/>
+    <use href="#filament" stroke="#8bbfff" transform="rotate(156)"/>
+  </g>
+  <text x="77" y="37" fill="#f3f5ff" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="17" font-weight="650">Spustit živou ukázku</text>
+  <circle cx="293" cy="31" r="15" fill="#263353" stroke="#5d73a0"/>
+  <path d="M287 31h12m-5-5 5 5-5 5" fill="none" stroke="#d8e6ff" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

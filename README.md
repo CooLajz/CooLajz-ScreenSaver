@@ -1,8 +1,10 @@
 # Atlas · CooLajz ScreenSaver
 
-Generativní spořič pro macOS 13 a novější. Jemné barevné čáry společně proměňují kruhy, hvězdice, mnohoúhelníky, osmičky, listové tvary, astroidy a zaoblené čtverce. Generativní ornament má vlastní proměnlivou strukturu, rozvíjí se za obrys a vrací dovnitř. Černé pozadí zůstává součástí kompozice.
+[![Spustit živou ukázku Atlasu](docs/atlas-demo-button.svg)](https://atlas.coolajz.cz/)
 
-Prohlédněte si živou kresbu přímo v prohlížeči a vyzkoušejte, jak se změny nastavení projeví v animaci. **[Otevřít živou ukázku Atlasu](https://atlas.coolajz.cz/)**
+Vyzkoušejte v prohlížeči, jak se změny nastavení projeví přímo v animaci.
+
+Generativní spořič pro macOS 13 a novější. Jemné barevné čáry společně proměňují kruhy, hvězdice, mnohoúhelníky, osmičky, listové tvary, astroidy a zaoblené čtverce. Generativní ornament má vlastní proměnlivou strukturu, rozvíjí se za obrys a vrací dovnitř. Černé pozadí zůstává součástí kompozice.
 
 ARose inspiroval jemnost, barevnost a princip společně řízených parametrů. Atlas mapuje proměnlivé harmonické pole do otevřených i uzavřených geometrických profilů. Všechna vlákna sdílejí společné pole a dvojici aktuálních obrysů; ornament a morphování hlavního tvaru mají nezávislé časové průběhy.
 
