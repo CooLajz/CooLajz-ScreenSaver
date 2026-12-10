@@ -13,7 +13,8 @@ enum AtlasInstallation {
             do {
                 let data = try Data(contentsOf: executable)
                 let attributes = try FileManager.default.attributesOfItem(atPath: executable.path)
-                let identity = plugin.path+"|\(attributes[.systemFileNumber]!)|"+SHA256.hash(data: data).map { String(format: "%02x",$0) }.joined()
+                let fileNumber = attributes[.systemFileNumber].map { String(describing: $0) } ?? "unknown"
+                let identity = plugin.path+"|\(fileNumber)|"+SHA256.hash(data: data).map { String(format: "%02x",$0) }.joined()
                 let previous = AtlasSettings.defaults.string(forKey: "installedExtension.v1")
                 try run("/usr/bin/pluginkit",["-a",plugin.path])
                 if previous != identity {

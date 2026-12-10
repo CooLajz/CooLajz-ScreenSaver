@@ -1,16 +1,18 @@
-import {loadAtlasCore} from './core.js';
-import {AtlasRenderer} from './renderer.js';
-
 const canvas = document.querySelector('#atlas');
+const loading = document.querySelector('#loading');
+const loadingMessage = document.querySelector('#loading-message');
 const panel = document.querySelector('#panel');
 const status = document.querySelector('#status');
 const pauseButton = document.querySelector('#pause');
-const defaults = {
-  speed: 1, shapeDuration: 8, trail: 0.55, luminosity: 1.35, lineWidth: 0.6, glow: 0.55,
-  earliest: 300, latest: 440, clockDuration: 15
-};
-const toggles = {clockEnabled: true, holidaysEnabled: false};
-const settings = {...defaults, ...toggles};
+const ranges = panel.querySelectorAll('input[type="range"]');
+const toggles = panel.querySelectorAll('input[type="checkbox"]');
+const frameRate = document.querySelector('#frameRate');
+const frameRates = Array.from(frameRate.options, option => Number(option.value));
+const settings = Object.fromEntries([
+  ...Array.from(ranges, input => [input.id, Number(input.defaultValue)]),
+  ...Array.from(toggles, input => [input.id, input.defaultChecked]),
+  [frameRate.id, Number(Array.from(frameRate.options).find(option => option.defaultSelected).value)]
+]);
 const storageKey = 'atlas.web.v1';
 let saveAllowed = true;
 let elapsed = 0, shapeElapsed = 0, seed;
@@ -31,13 +33,14 @@ try {
     notice.hidden = false;
   }
   if (saved?.version === 1) {
-    for (const key of Object.keys(defaults)) {
-      const input = document.getElementById(key), value = saved.settings?.[key];
-      if (typeof value === 'number' && Number.isFinite(value)) settings[key] = Math.min(Number(input.max), Math.max(Number(input.min), value));
+    for (const input of ranges) {
+      const value = saved.settings?.[input.id];
+      if (typeof value === 'number' && Number.isFinite(value)) settings[input.id] = Math.min(Number(input.max), Math.max(Number(input.min), value));
     }
-    for (const key of Object.keys(toggles)) {
-      if (typeof saved.settings?.[key] === 'boolean') settings[key] = saved.settings[key];
+    for (const input of toggles) {
+      if (typeof saved.settings?.[input.id] === 'boolean') settings[input.id] = saved.settings[input.id];
     }
+    if (frameRates.includes(saved.settings?.frameRate)) settings.frameRate = saved.settings.frameRate;
     settings.latest = Math.max(settings.earliest, settings.latest);
     if (/^\d{1,20}$/.test(saved.seed) && BigInt(saved.seed) < (1n << 64n)) seed = saved.seed;
     if (Number.isFinite(saved.elapsed) && saved.elapsed >= 0 && saved.elapsed < 1e10) elapsed = saved.elapsed;
@@ -49,7 +52,8 @@ function save() {
   try { localStorage.setItem(storageKey, JSON.stringify({version: 1, seed, elapsed: core?.elapsed ?? elapsed, shapeElapsed: core?.shapeElapsed ?? shapeElapsed, settings})); }
   catch { /* Soukromé prohlížení a plné úložiště nebrání vykreslování. */ }
 }
-let core, renderer, frameId = null, previousTime = null;
+let AtlasRenderer, core, renderer, frameId = null, previousTime = null;
+let nextFrameAt = null;
 let paused = matchMedia('(prefers-reduced-motion: reduce)').matches;
 let contextLost = false, drawOnce = true;
 let idleTimer;
@@ -66,6 +70,7 @@ function showControls() {
 }
 function fail(error) {
   cancelAnimationFrame(frameId); frameId = null;
+  loading.hidden = true;
   const message = document.querySelector('#error');
   message.textContent = error.message || 'Kresbu se nepodařilo zobrazit. Obnovte prosím stránku.';
   message.hidden = false;
@@ -76,20 +81,30 @@ function schedule() {
 }
 function frame(time) {
   frameId = null;
+  const interval = 1000 / settings.frameRate;
+  if (!paused && !drawOnce && nextFrameAt !== null && time + 0.5 < nextFrameAt) {
+    schedule();
+    return;
+  }
+  // Keep the cadence on displays whose refresh rate is not a multiple of the
+  // requested FPS. Start a fresh interval after a long gap.
+  nextFrameAt = nextFrameAt === null || time - nextFrameAt >= interval
+    ? time + interval : nextFrameAt + interval;
   try {
     const resized = renderer.resize();
-    const delta = previousTime === null ? 1/30 : Math.min(1/15, Math.max(0, (time - previousTime)/1000));
+    const delta = previousTime === null ? interval/1000 : Math.min(1/15, Math.max(0, (time - previousTime)/1000));
     previousTime = time;
     const advance = !paused || drawOnce || resized;
     const uniforms = core.frame(paused ? 0 : delta, canvas.width, canvas.height, canvas.height/innerHeight);
     renderer.render(uniforms, advance);
+    if (!loading.hidden) loading.hidden = true;
     drawOnce = false;
     if (!paused) schedule();
   } catch (error) { fail(error); }
 }
 function togglePause() {
   paused = !paused;
-  refreshPause(); previousTime = null; schedule(); save();
+  refreshPause(); previousTime = null; nextFrameAt = null; schedule(); save();
 }
 function refreshPause() {
   pauseButton.textContent = paused ? 'Pokračovat' : 'Pozastavit';
@@ -99,7 +114,7 @@ function refreshPause() {
 function restart() {
   seed = randomSeed(); elapsed = 0; shapeElapsed = 0;
   core?.reset(seed, elapsed, shapeElapsed); renderer?.clear();
-  drawOnce = true; previousTime = null; schedule(); save();
+  drawOnce = true; previousTime = null; nextFrameAt = null; schedule(); save();
   status.textContent = 'Nová kresba.';
 }
 function setPanel(open) {
@@ -145,16 +160,18 @@ const format = (key, value) => {
   return Math.round(value*100) + ' %';
 };
 function refreshInputs() {
-  for (const key of Object.keys(defaults)) {
-    document.getElementById(key).value = settings[key];
+  for (const input of ranges) {
+    const key = input.id;
+    input.value = settings[key];
     document.getElementById(key + '-value').value = format(key, settings[key]);
   }
-  for (const key of Object.keys(toggles)) document.getElementById(key).checked = settings[key];
+  for (const input of toggles) input.checked = settings[input.id];
+  frameRate.value = settings.frameRate;
   document.getElementById('clockOptions').hidden = !settings.clockEnabled;
   document.getElementById('showClock').disabled = !settings.clockEnabled;
 }
-for (const key of Object.keys(defaults)) {
-  const input = document.getElementById(key);
+for (const input of ranges) {
+  const key = input.id;
   input.addEventListener('input', () => {
     settings[key] = Number(input.value);
     if (key === 'earliest') settings.latest = Math.max(settings.latest, settings.earliest);
@@ -164,21 +181,25 @@ for (const key of Object.keys(defaults)) {
     save(); schedule();
   });
 }
-for (const key of Object.keys(toggles)) {
-  const input = document.getElementById(key);
+for (const input of toggles) {
   input.addEventListener('change', () => {
-    settings[key] = input.checked;
+    settings[input.id] = input.checked;
     refreshInputs();
     core?.configure(settings);
     save(); schedule();
   });
 }
+frameRate.addEventListener('change', () => {
+  settings.frameRate = Number(frameRate.value);
+  nextFrameAt = null;
+  save(); schedule();
+});
 refreshInputs();
 document.addEventListener('keydown', event => {
   if (event.key === 'Tab') keyboardNavigation = true;
   showControls();
   if (event.key === 'Escape' && !panel.hidden) { setPanel(false); return; }
-  if (event.target.closest('input') || event.metaKey || event.ctrlKey || event.altKey || event.repeat) return;
+  if (event.target.closest('input, select') || event.metaKey || event.ctrlKey || event.altKey || event.repeat) return;
   if (event.target.closest('button, a') && (event.key === ' ' || event.key === 'Enter')) return;
   switch (event.key.toLowerCase()) {
     case ' ': event.preventDefault(); togglePause(); break;
@@ -192,7 +213,7 @@ document.addEventListener('pointermove', pointerActivity, {passive: true});
 document.addEventListener('pointerdown', pointerActivity, {passive: true});
 document.querySelector('#controls').addEventListener('focusin', showControls);
 document.addEventListener('visibilitychange', () => {
-  previousTime = null;
+  previousTime = null; nextFrameAt = null;
   if (document.hidden) { cancelAnimationFrame(frameId); frameId = null; save(); }
   else schedule();
 });
@@ -206,16 +227,26 @@ canvas.addEventListener('webglcontextlost', event => {
 canvas.addEventListener('webglcontextrestored', () => {
   try {
     renderer = new AtlasRenderer(canvas); contextLost = false;
-    previousTime = null; drawOnce = true; schedule();
+    previousTime = null; nextFrameAt = null; drawOnce = true; schedule();
     status.textContent = 'Grafické vykreslování bylo obnoveno.';
   } catch (error) { fail(error); }
 });
 setInterval(save, 15000);
 refreshPause(); showControls();
 try {
-  core = await loadAtlasCore();
+  const [coreModule, rendererModule] = await Promise.all([
+    import('./core.js'),
+    import('./renderer.js')
+  ]).catch(cause => {
+    throw new Error('Soubory Atlasu se nepodařilo načíst. Obnovte prosím stránku.', {cause});
+  });
+  AtlasRenderer = rendererModule.AtlasRenderer;
+  core = await coreModule.loadAtlasCore();
   core.reset(seed, elapsed, shapeElapsed);
   core.configure(settings);
+  loadingMessage.textContent = 'Příprava grafiky…';
+  // Let the browser paint the status before synchronous shader compilation.
+  await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
   renderer = new AtlasRenderer(canvas);
   schedule();
 }

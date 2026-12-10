@@ -2,6 +2,8 @@
 
 Generativní spořič pro macOS 13 a novější. Jemné barevné čáry společně proměňují kruhy, hvězdice, mnohoúhelníky, osmičky, listové tvary, astroidy a zaoblené čtverce. Generativní ornament má vlastní proměnlivou strukturu, rozvíjí se za obrys a vrací dovnitř. Černé pozadí zůstává součástí kompozice.
 
+Prohlédněte si živou kresbu přímo v prohlížeči a vyzkoušejte, jak se změny nastavení projeví v animaci. **[Otevřít živou ukázku Atlasu](https://atlas.coolajz.cz/)**
+
 ARose inspiroval jemnost, barevnost a princip společně řízených parametrů. Atlas mapuje proměnlivé harmonické pole do otevřených i uzavřených geometrických profilů. Všechna vlákna sdílejí společné pole a dvojici aktuálních obrysů; ornament a morphování hlavního tvaru mají nezávislé časové průběhy.
 
 Obrys kruhu má konstantní poloměr; u hvězdic a mnohoúhelníků se poloměr získá průsečíkem paprsku s hranou. Osmička používá Geronovu lemniskátu s proměnlivými proporcemi obou laloků. Listové profily mají harmonicky proměnný poloměr, astroida prohnuté strany a zaoblený čtverec vychází ze superelipsy. Plynule se interpolují odpovídající body dvou aktuálních profilů.
@@ -36,13 +38,17 @@ Složka [Sources/AtlasCore](Sources/AtlasCore) obsahuje společný generátor tv
 
 Obě verze mají vlastní ovládání, ukládání a přístup ke grafice. macOS vykresluje přes Metal a web přes WebGL 2. Při vytváření dalšího portu použijte společné jádro a doplňte adaptér pro platformu.
 
-Návod pro místní sestavení a nasazení najdete u [webové verze](web/atlas-sites/README.md). Provozovaná instance je na [coolajz-atlas.coolajz.chatgpt.site](https://coolajz-atlas.coolajz.chatgpt.site). Přístup se řídí sdílením projektu v Sites.
+Návod pro místní sestavení a nasazení najdete u [webové verze](web/atlas-sites/README.md).
 
 ## Živé pozadí plochy
 
 V liště aplikace nebo v nabídce **Kresba** zapněte **Živé pozadí plochy**. Kresba se přesune pod ikony hlavního monitoru a přestane zachytávat myš i klávesnici. Ovládání najdete v menu baru pod ikonou jisker: vzhled, ruční pauza, nová kresba a **Návrat do okna**. Režim se pamatuje pro další spuštění. Volba **Spouštět po přihlášení** je volitelná a aktivuje se jen na výslovné zapnutí v nabídce.
 
 Při překrytí aplikací nebo videem přes celou obrazovku se živé pozadí plynule zastaví; při návratu se během dvou sekund rozjede. Zamčení, neaktivní relace, uspání displeje a vlastní nebo jiný systémový spořič vyvolají okamžitou pauzu. Po zastavení se neodesílají další snímky na GPU. Detekce využívá systémová oznámení a metadata o rozměrech oken, bez snímání obrazovky a bez požadavku na zpřístupnění. V okně se pozastavuje také skrytý nebo minimalizovaný náhled. Ruční pauza se zachová i po návratu z celé obrazovky.
+
+V nastavení **Při napájení z baterie** a **Při napájení ze zdroje** lze nezávisle zvolit **Vysoký výkon (60 FPS)**, **Nižší výkon (30 FPS)** nebo **Pouze hodiny**. Výchozí volbou jsou hodiny na baterii a 30 FPS při napájení ze zdroje. Přepojení napájení přepne režim automaticky v okně, na ploše i ve spořiči.
+
+V režimu **Pouze hodiny** se kresba přemění na vláknové hodiny. Každou minutu proběhne 1,5sekundová proměna číslic a každých pět minut se hodiny přesunou 3,2sekundovým teleportem. Na baterii se mezi efekty nevykresluje. Při napájení ze zdroje vlákna průběžně jemně pulzují a pohybují se při 30 FPS. V nabídce **Kresba** i v menu živého pozadí lze použít **Zobrazovat jen hodiny** a vyvolat teleport položkou **Změnit pozici hodin**. Pokud je ze zdroje zvolená běžná kresba, ruční režim umožňuje vyzkoušet úsporné hodiny i se zapojeným adaptérem.
 
 Systémový spořič má vlastní volby v Nastavení systému; v sandboxovaném rozšíření jsou oddělené od vzhledu aplikace a živého pozadí, stejně jako v ARose. Obě podoby používají stejnou matematiku a renderer. Záložky vývoje jsou oddělené, aby si současně spuštěná aplikace a systémový spořič nepřepisovaly stav. V klidovém systémovém náhledu se používá statický snímek; skutečný spořič se spouští přímo do Metal vykreslování.
 
@@ -58,7 +64,7 @@ Ovládání:
 
 Nastavení se ukládá pro příslušný režim. Aplikace průběžně uchovává počáteční stav a čas vývoje kresby. Při dalším spuštění pokračuje geometrický vývoj; obrazová stopa z posledního okamžiku se vytvoří znovu. Při změně poměru stran se stejný obrazec přizpůsobí nové ploše.
 
-**Světelnost** mění jas samotných vláken. **Záře** v rozsahu 0–100 % přidává měkké barevné světlo do jejich okolí; při 0 % zůstává ostrá kresba. Oba ovladače fungují i při pozastavené animaci a neposouvají obrazec. Při prvním načtení starších nastavení se poloha původního posuvníku záře převede na nový rozsah; ostatní hodnoty zůstanou zachované.
+**Světelnost** mění jas samotných vláken. **Záře** v rozsahu 0–100 % přidává měkké barevné světlo do jejich okolí; při 0 % zůstává ostrá kresba. Oba ovladače fungují i při pozastavené animaci a neposouvají obrazec.
 
 **Rychlost** má rozsah 1–10× a výchozí tempo je 1×. Nové 1× odpovídá původním 6×, nové 5× původním 12× a nové 10× původním 24×. Mezi těmito body tempo roste plynule. Ovládá vlákna, jejich vnitřní vývoj, barvy a rotaci. Uložené tempo zůstává zachované v mezích nového rozsahu; pomalejší hodnoty se zvednou na nové minimum 1×.
 
@@ -132,3 +138,11 @@ Vánoční scénu lze samostatně ověřit příkazem:
 ```
 
 Kontrola prověří náhodné intervaly, minimální dobu setrvání, polohy na různých poměrech stran, vypnutí i ruční vyvolání. Náhledy scény a přechodu k hodinám ukládá do `.build/christmas-checks/`.
+
+## Odolnost a změny displeje
+
+Platná nastavení vydání 1.0.0 se načítají beze změny vzhledu. Nečitelné nastavení nebo neplatná uložená pozice se ohlásí a původní data se nepřepíšou. Při chybě GPU se kresba zastaví; průběžně se ukládá jen stav potvrzený dokončeným GPU snímkem. Nezměněná pozice se znovu neukládá.
+
+Přesun mezi monitory, změna rozlišení nebo Retina měřítka zneplatní obrazovou cache a vyvolá jedno překreslení i u pozastavených hodin. Systémová pauza se zachová. MetalKit přizpůsobuje zvolených 30 nebo 60 FPS možnostem displeje. Vývoj obrazce používá uplynulý čas a vklad světla je normalizován k původnímu vzhledu při 30 Hz.
+
+Webový HDR režim zůstává zachovaný. Záložní RGBA8 režim používá časově konzistentní stochastické zaokrouhlování útlumu: drobné frakce světla se zachovávají v průměru bez pevného odečtu v každém snímku. Nevznikají tak kratší stopy pouze kvůli vyšší frekvenci prohlížeče.

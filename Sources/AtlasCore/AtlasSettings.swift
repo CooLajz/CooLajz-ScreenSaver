@@ -17,7 +17,13 @@ struct AtlasClockSettings: Codable, Equatable {
     }
 }
 
-struct AtlasSettings: Codable {
+enum AtlasPowerMode: String, Codable, CaseIterable {
+    case high, reduced, clock
+
+    var framesPerSecond: Int { self == .high ? 60 : 30 }
+}
+
+struct AtlasSettings: Codable, Equatable {
     static let defaultSpeed = 6.0
     // Keep stored/rendered speed in the original clock units so existing
     // journeys retain their tempo. The control uses a smooth 1...10 scale.
@@ -45,6 +51,8 @@ struct AtlasSettings: Codable {
     var luminosity: Double = 1.35
     var clock = AtlasClockSettings()
     var holidaysEnabled = false
+    var batteryMode: AtlasPowerMode = .clock
+    var adapterMode: AtlasPowerMode = .reduced
 
     var validated: Self {
         var result = self
@@ -72,6 +80,8 @@ extension AtlasSettings {
         lineWidth = try values.decodeIfPresent(Double.self,forKey: .lineWidth) ?? 0.6
         clock = try values.decodeIfPresent(AtlasClockSettings.self,forKey: .clock) ?? AtlasClockSettings()
         holidaysEnabled = try values.decodeIfPresent(Bool.self,forKey: .holidaysEnabled) ?? false
+        batteryMode = try values.decodeIfPresent(AtlasPowerMode.self,forKey: .batteryMode) ?? .clock
+        adapterMode = try values.decodeIfPresent(AtlasPowerMode.self,forKey: .adapterMode) ?? .reduced
         luminosity = try values.decodeIfPresent(Double.self,forKey: .luminosity) ?? 1.35
         glow = try values.decodeIfPresent(Double.self,forKey: .glow) ?? 0.55
     }

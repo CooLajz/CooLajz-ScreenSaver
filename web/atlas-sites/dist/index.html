@@ -6,10 +6,15 @@
   <meta name="theme-color" content="#000000">
   <meta name="description" content="Atlas – živá generativní kresba pro celou obrazovku.">
   <title>Atlas · CooLajz ScreenSaver</title>
+  <link rel="icon" href="data:,">
   <link rel="stylesheet" href="./style.css">
 </head>
 <body>
   <canvas id="atlas" aria-label="Živá generativní kresba Atlas"></canvas>
+  <div id="loading" role="status">
+    <span class="loading-spinner" aria-hidden="true"></span>
+    <span id="loading-message">Načítání Atlasu…</span>
+  </div>
   <div id="error" role="alert" hidden></div>
   <p id="notice" role="status" hidden></p>
   <nav id="controls" aria-label="Ovládání spořiče">
@@ -22,29 +27,35 @@
   <section id="panel" aria-label="Nastavení kresby" hidden>
     <div class="panel-heading"><h1>Nastavení Atlasu</h1><button id="close" aria-label="Zavřít nastavení">Zavřít</button></div>
     <label for="speed">Rychlost <output id="speed-value"></output></label>
-    <input id="speed" type="range" min="1" max="10" step="0.1" value="1">
+    <input id="speed" type="range" min="1" max="10" step="0.1" value="6">
     <label for="shapeDuration">Délka tvaru <output id="shapeDuration-value"></output></label>
-    <input id="shapeDuration" type="range" min="3" max="40" step="1" value="8">
+    <input id="shapeDuration" type="range" min="3" max="40" step="1" value="15">
     <label for="trail">Doznívání <output id="trail-value"></output></label>
-    <input id="trail" type="range" min="0.15" max="3" step="0.05" value="0.55">
+    <input id="trail" type="range" min="0.15" max="3" step="0.05" value="0.75">
     <label for="luminosity">Světelnost <output id="luminosity-value"></output></label>
-    <input id="luminosity" type="range" min="0.35" max="2.5" step="0.05" value="1.35">
+    <input id="luminosity" type="range" min="0.35" max="2.5" step="0.05" value="1.9">
     <label for="lineWidth">Síla čáry <output id="lineWidth-value"></output></label>
     <input id="lineWidth" type="range" min="0.4" max="1.2" step="0.05" value="0.6">
     <label for="glow">Záře <output id="glow-value"></output></label>
-    <input id="glow" type="range" min="0" max="1" step="0.01" value="0.55">
+    <input id="glow" type="range" min="0" max="1" step="0.01" value="0.75">
+    <label class="frame-rate" for="frameRate">Snímková frekvence
+      <select id="frameRate">
+        <option value="60" selected>60 FPS</option>
+        <option value="30">30 FPS</option>
+      </select>
+    </label>
     <fieldset>
       <legend>Hodiny a svátky</legend>
       <label class="toggle"><input id="clockEnabled" type="checkbox" checked> Automatické hodiny</label>
       <div id="clockOptions">
         <label for="earliest">Nejdříve za <output id="earliest-value"></output></label>
-        <input id="earliest" type="range" min="30" max="1800" step="5" value="300">
+        <input id="earliest" type="range" min="30" max="1800" step="5" value="150">
         <label for="latest">Nejpozději za <output id="latest-value"></output></label>
-        <input id="latest" type="range" min="30" max="1800" step="5" value="440">
+        <input id="latest" type="range" min="30" max="1800" step="5" value="490">
         <label for="clockDuration">Délka zobrazení <output id="clockDuration-value"></output></label>
-        <input id="clockDuration" type="range" min="8" max="90" step="1" value="15">
+        <input id="clockDuration" type="range" min="8" max="90" step="1" value="30">
       </div>
-      <label class="toggle"><input id="holidaysEnabled" type="checkbox"> Vánoční scéna od 1. do 30. prosince</label>
+      <label class="toggle"><input id="holidaysEnabled" type="checkbox" checked> Vánoční scéna od 1. do 30. prosince</label>
       <div class="scene-buttons">
         <button id="showClock">Zobrazit hodiny</button>
         <button id="showChristmas">Ukázka Vánoc</button>

@@ -3,7 +3,7 @@ import ScreenSaver
 
 @objc(AtlasSaverView)
 final class AtlasSaverView: ScreenSaverView {
-    private var canvas: AtlasView?
+    private(set) var canvas: AtlasView?
     private var active = false
     private var idlePreview = false
     private var configurationWindow: NSWindow?
@@ -19,12 +19,23 @@ final class AtlasSaverView: ScreenSaverView {
         animationTimeInterval = 1.0/30; wantsLayer = true; layer?.backgroundColor = NSColor.black.cgColor
         do {
             let defaults = AtlasSettings.defaults
-            let seed = defaults.string(forKey: "saver."+AtlasField.journeySeedKey).flatMap(UInt64.init)
-                ?? .random(in: 1...UInt64.max)
-            let time = defaults.double(forKey: "saver."+AtlasField.journeyTimeKey)
-            let shape = defaults.object(forKey: "saver."+AtlasField.journeyShapeTimeKey) as? Double
-            let renderer = try AtlasRenderer(seed: seed,elapsed: time,shapeElapsed: shape)
+            let cursor = try AtlasJourneyCursor.load(from: defaults,prefix: "saver.")
+            let renderer = try AtlasRenderer(seed: cursor.seed,elapsed: cursor.elapsed,shapeElapsed: cursor.shapeElapsed)
             let canvas = AtlasView(frame: bounds,renderer: renderer)
+            canvas.externallyDriven = true
+            canvas.setPlaybackSuspended(true,immediate: true)
+            canvas.cadenceChanged = { [weak self,weak canvas] in
+                guard let self, self.active, let canvas else { return }
+                let interval = canvas.nextFrameInterval
+                if abs(self.animationTimeInterval-interval)>0.001 { self.animationTimeInterval = interval }
+            }
+            canvas.failureHandler = { [weak self] error in
+                guard let self else { return }
+                self.stopAnimation()
+                let label = NSTextField(wrappingLabelWithString: "Vykreslování bylo zastaveno. \(error.localizedDescription)")
+                label.textColor = .white; label.frame = self.bounds.insetBy(dx: 24,dy: 24)
+                label.autoresizingMask = [.width,.height]; self.addSubview(label)
+            }
             canvas.isPaused = true; canvas.autoresizingMask = [.width,.height]
             addSubview(canvas); self.canvas = canvas
         } catch {
@@ -34,15 +45,19 @@ final class AtlasSaverView: ScreenSaverView {
         }
     }
     override func startAnimation() {
-        requestIdlePreview(false); canvas?.renderer.settings = .load()
+        requestIdlePreview(false); canvas?.applySettings(.load())
         guard !active else { return }
+        animationTimeInterval = canvas?.nextFrameInterval ?? 1.0/30
         super.startAnimation(); active = true
+        canvas?.setPlaybackSuspended(false,immediate: true)
         canvas?.animationPaused = false; canvas?.isPaused = true; canvas?.resetTiming()
+        canvas?.redrawAppearance()
         if !isPreview && (Self.writer == nil || ProcessInfo.processInfo.systemUptime-(Self.writer?.activity ?? 0)>2) { Self.writer = self }
     }
     override func stopAnimation() {
         if active { saveJourney() }
         active = false; canvas?.animationPaused = true
+        canvas?.setPlaybackSuspended(true,immediate: true)
         if Self.writer === self { Self.writer = nil }
         super.stopAnimation()
     }
@@ -54,10 +69,8 @@ final class AtlasSaverView: ScreenSaverView {
     }
     private func saveJourney() {
         guard !isPreview,Self.writer === self,let renderer = canvas?.renderer,renderer.frameCount>0 else { return }
-        let defaults = AtlasSettings.defaults
-        defaults.set(String(renderer.seed),forKey: "saver."+AtlasField.journeySeedKey)
-        defaults.set(renderer.elapsed,forKey: "saver."+AtlasField.journeyTimeKey)
-        defaults.set(renderer.shapeElapsed,forKey: "saver."+AtlasField.journeyShapeTimeKey)
+        guard renderer.renderFailure == nil else { return }
+        renderer.completedCursor.save(prefix: "saver.")
         lastSave = ProcessInfo.processInfo.systemUptime
     }
     func requestIdlePreview(_ requested: Bool) {
@@ -72,7 +85,7 @@ final class AtlasSaverView: ScreenSaverView {
     }
     override var hasConfigureSheet: Bool { true }
     override var configureSheet: NSWindow? {
-        let options = AtlasOptionsController(apply: { [weak self] settings in self?.canvas?.renderer.settings = settings },done: { [weak self] in
+        let options = AtlasOptionsController(apply: { [weak self] settings in self?.canvas?.applySettings(settings) },done: { [weak self] in
             guard let sheet = self?.configurationWindow else { return }
             sheet.sheetParent?.endSheet(sheet); sheet.orderOut(nil)
         })

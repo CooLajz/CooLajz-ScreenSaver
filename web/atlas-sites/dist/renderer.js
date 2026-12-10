@@ -46,7 +46,21 @@ out vec4 color;
 const sharedFragmentHeader = header + fragmentHeader.slice(fragmentHeader.indexOf('in vec2 uv;'));
 const fadeFragment = sharedFragmentHeader + `
 uniform float quantization;
-void main() { color = vec4(max(texture(source,uv).rgb*exp(-u.viewport.w/trailDuration(u))-quantization,vec3(0)),1); }`;
+uniform highp uint roundingFrame;
+void main() {
+  vec3 light = texture(source,uv).rgb*exp(-u.viewport.w/trailDuration(u));
+  if (quantization > 0.0) {
+    // Unbiased stochastic rounding: expected retained light follows elapsed
+    // time at every refresh rate, including sub-LSB decay close to black.
+    uint h = uint(gl_FragCoord.x)*1973u ^ uint(gl_FragCoord.y)*9277u ^ roundingFrame*26699u;
+    h = (h ^ (h>>16u))*2246822519u;
+    h = (h ^ (h>>13u))*3266489917u;
+    h ^= h>>16u;
+    float threshold = float(h>>8u)*(1.0/16777216.0);
+    light = floor(clamp(light,vec3(0),vec3(1))*255.0+threshold)/255.0;
+  }
+  color = vec4(light,1);
+}`;
 const extractFragment = sharedFragmentHeader + `
 void main() {
   vec2 pixel = 1.0/vec2(textureSize(source,0));
@@ -83,6 +97,7 @@ export class AtlasRenderer {
     this.frame = 0;
     // Poloviční float drží slabé stopy i HDR záři. Na slabších GPU lze použít RGBA8.
     this.hdr = Boolean(gl.getExtension('EXT_color_buffer_float') && gl.getExtension('EXT_float_blend'));
+    if (!this.hdr) gl.disable(gl.DITHER); // The fallback explicitly rounds its history.
     this.lines = this.program(lineVertex, lineFragment);
     this.fade = this.program(fullVertex, fadeFragment);
     this.extract = this.program(fullVertex, extractFragment);
@@ -182,8 +197,8 @@ export class AtlasRenderer {
       const destination = this.history[(this.frame + 1) % 2];
       this.pass(this.fade, history, destination, () => {
         this.uniforms(this.fade, uniforms);
-        // RGBA8 musí dojít až k černé i přes zaokrouhlování při ukládání.
-        gl.uniform1f(this.fade.location('quantization'), this.hdr ? 0 : 0.5/255);
+        gl.uniform1f(this.fade.location('quantization'), this.hdr ? 0 : 1);
+        gl.uniform1ui(this.fade.location('roundingFrame'), this.frame >>> 0);
       });
       gl.useProgram(this.lines.program);
       this.uniforms(this.lines, uniforms);

@@ -64,3 +64,11 @@ function seasonalPeak(now) {
 assert.equal(seasonalPeak(january), 0);
 assert.equal(seasonalPeak(winter), 1);
 console.log('WebAssembly zachovává uložené časy, vykresluje místní datum a spouští hodiny i vánoční scénu.');
+
+const unchangedTime = core.elapsed;
+for (const bad of [NaN, Infinity, -Infinity, -1, 1e30]) {
+  assert.throws(() => core.reset(seed, bad, 0), /neplatný čas/);
+  assert.throws(() => core.reset(seed, 0, bad), /neplatný čas/);
+  assert.equal(core.elapsed, unchangedTime);
+}
+console.log('Webový adaptér odmítá neplatné uložené časy bez změny rozběhnutého jádra.');

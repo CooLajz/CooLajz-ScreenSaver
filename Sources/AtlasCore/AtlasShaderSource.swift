@@ -155,10 +155,10 @@ enum AtlasShaderSource {
         if (layer != 0u) {
             float2 direction = normalize(stroke.b-stroke.a);
             float2 normal = float2(-direction.y,direction.x);
-            float phase = u.phase.x+float(slot)*0.69+q*4.6;
+            float phase = u.phase.x+u.morph.z*12.0+float(slot)*0.69+q*4.6;
             float bow = sin(t*3.14159265);
             p += normal*(.044*(q-.5)+.020*bow*sin(phase+t*6.2831853));
-            p += direction*.012*sin(u.phase.z+q*6.0+t*3.14159265);
+            p += direction*.012*sin(u.phase.z-u.morph.z*9.0+q*6.0+t*3.14159265);
         }
         // The composition travels and breathes, but both baselines stay level.
         float phase = u.clock.w;
@@ -339,8 +339,8 @@ enum AtlasShaderSource {
         uint layer = i/count, sampleIndex = i%count;
         float phi = float(sampleIndex)/float(count)*6.28318530718;
         float next = float(sampleIndex+1u)/float(count)*6.28318530718;
-        float2 before = figure(phi,layer,u);
-        float2 after = figure(next,layer,u);
+        float2 before = u.clock.x == 1.0 ? float2(0) : figure(phi,layer,u);
+        float2 after = u.clock.x == 1.0 ? float2(0) : figure(next,layer,u);
         float q = layer == 0u ? 0.0 : float(layer-1u)/(u.weave.x-2.0);
         float hue = fract(float(sampleIndex)/float(count)+u.tint.x+q*0.08);
         // Two broad, slowly travelling light accents add depth to the same
@@ -365,7 +365,7 @@ enum AtlasShaderSource {
             float clockEnergy = layer == 0u ? .17 : .22/(u.weave.x-1.0);
             // Luminous packets travel along neighboring filaments at
             // slightly different phases without moving or widening them.
-            float phase = u.clock.w;
+            float phase = u.clock.w+u.morph.z;
             float charge = pow(.5+.5*cos(phase*10.0-float(slot)*.47-local*6.2831853-q*1.8),4.0);
             float spark = pow(.5+.5*cos(phase*23.0+float(slot)*1.37-local*12.566371-q*4.1),7.0);
             float pulse = .73+.51*charge+.26*spark;

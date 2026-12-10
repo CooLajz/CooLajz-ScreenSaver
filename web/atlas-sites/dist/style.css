@@ -2,7 +2,11 @@
 * { box-sizing: border-box; }
 body { margin: 0; background: #000; color: #e8eaf2; overflow: hidden; }
 canvas { display: block; width: 100vw; height: 100dvh; touch-action: manipulation; }
-button, input, a { -webkit-tap-highlight-color: transparent; }
+#loading { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1rem; color: #b7bfde; pointer-events: none; }
+.loading-spinner { width: 2rem; height: 2rem; border: 2px solid #33353e; border-top-color: #adb7f7; border-radius: 50%; animation: loading-spin .9s linear infinite; }
+@keyframes loading-spin { to { transform: rotate(1turn); } }
+@media (prefers-reduced-motion: reduce) { .loading-spinner { animation: none; } }
+button, input, select, a { -webkit-tap-highlight-color: transparent; }
 button { font: inherit; font-size: .875rem; border: 1px solid #3b3d47; background: #1b1c23; color: #e8eaf2; padding: .65rem .85rem; border-radius: .65rem; cursor: pointer; }
 button:hover { background: #30323e; border-color: #747888; }
 :focus-visible { outline: 2px solid #aeb8ff; outline-offset: 4px; }
@@ -15,6 +19,17 @@ section { position: fixed; bottom: 6.5rem; right: 1.25rem; width: min(23rem, cal
 .panel-heading { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-bottom: 1.5rem; }
 h1 { margin: 0; font-size: 1.15rem; font-weight: 500; }
 label { display: flex; justify-content: space-between; font-size: .95rem; }
+.frame-rate { position: relative; align-items: center; gap: .75rem; margin-bottom: 1.35rem; }
+.frame-rate::after { content: ""; position: absolute; right: .7rem; width: .38rem; height: .38rem; border: solid #b7bfde; border-width: 0 1px 1px 0; transform: translateY(-.1rem) rotate(45deg); pointer-events: none; }
+.frame-rate select {
+  appearance: none;
+  font: inherit;
+  color: inherit;
+  background: #1b1c23;
+  border: 1px solid #3b3d47;
+  border-radius: .65rem;
+  padding: .5rem 1.8rem .5rem .65rem;
+}
 output { color: #b7bfde; font-variant-numeric: tabular-nums; }
 input[type=range] { width: 100%; margin: .65rem 0 1.35rem; accent-color: #adb7f7; min-height: 1.5rem; }
 p { color: #a4a8ba; line-height: 1.6; font-size: .875rem; }

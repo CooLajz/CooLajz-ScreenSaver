@@ -1,6 +1,6 @@
 # Atlas pro web a ChatGPT Sites
 
-Web zobrazuje živou kresbu přes celou plochu stránky a nabízí pauzu, novou kresbu, celou obrazovku a nastavení vzhledu. Menu se při pohybu myši zobrazí a po 10 sekundách nečinnosti plynule zmizí. V nastavení můžete rovnou spustit hodiny s místním časem a datem nebo ukázku vánoční scény. Automatické hodiny jsou zapnuté ve výchozím stavu. Automatickou vánoční scénu lze zapnout pro období od 1. do 30. prosince.
+Web zobrazuje živou kresbu přes celou plochu stránky a nabízí pauzu, novou kresbu, celou obrazovku a nastavení vzhledu. Menu se při pohybu myši zobrazí a po 10 sekundách nečinnosti plynule zmizí. V nastavení můžete zvolit 30 nebo 60 FPS a rovnou spustit hodiny s místním časem a datem nebo ukázku vánoční scény. Ve výchozím stavu web používá 60 FPS, automatické hodiny po 150 až 490 sekundách a vánoční scénu od 1. do 30. prosince.
 
 ## Místní sestavení
 
@@ -23,7 +23,7 @@ Swiftový adresář `Sources/AtlasCore` obsahuje generátor tvarů, čas kresby,
 
 Při podpoře plovoucích renderovacích textur a jejich blendování se používá HDR akumulace. Ostatní GPU používají omezený jasový rozsah RGBA8. Rozlišení vykreslování je omezené na přibližně 3,7 milionu pixelů. Podoba čar a záře může záviset na GPU. Přepnutí na celou obrazovku vyžaduje kliknutí nebo klávesovou zkratku uživatele.
 
-Nastavení a průběh se uchovávají v prohlížeči pod klíčem `atlas.web.v1`. Starší uložené kresby se načtou s novými volbami hodin a svátků ve výchozím nastavení. Nepodporovaný formát se ohlásí a zachová bez přepsání.
+Nastavení a průběh se uchovávají v místním úložišti prohlížeče (`localStorage`) pod klíčem `atlas.web.v1`, samostatně pro každý profil a adresu webu. Uložené hodnoty mají přednost a nové volby se doplní z výchozího nastavení. Nepodporovaný formát se ohlásí a zachová bez přepsání.
 
 ## Nasazení na Sites
 

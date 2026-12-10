@@ -39,13 +39,19 @@ final class AtlasDesktopController: NSObject, NSMenuDelegate, NSMenuItemValidati
             observe(workspace,name) { [weak self] _ in
                 guard let self else { return }
                 if kind == 0 { self.state.asleep = value } else { self.state.inactive = value }
-                self.refresh()
+                if !value { self.refreshSession() } else { self.refresh() }
             }
         }
         observe(workspace,NSWorkspace.activeSpaceDidChangeNotification) { [weak self] _ in self?.refresh() }
         observe(workspace,NSWorkspace.didActivateApplicationNotification) { [weak self] _ in self?.refresh() }
         observe(.default,NSWindow.didChangeOcclusionStateNotification) { [weak self] _ in self?.refresh() }
         observe(.default,NSApplication.didChangeScreenParametersNotification) { [weak self] _ in self?.updateScreen() }
+        for name in [NSWindow.didChangeScreenNotification,NSWindow.didChangeBackingPropertiesNotification] {
+            observe(.default,name) { [weak self] note in
+                guard let self,let window = note.object as? NSWindow,window === self.preview || window === self.desktop else { return }
+                self.canvas.displayConfigurationDidChange(); self.refresh()
+            }
+        }
         presentation = NSApp.observe(\.currentSystemPresentationOptions,options: [.new]) { [weak self] _,_ in
             DispatchQueue.main.async { self?.refresh() }
         }
@@ -79,8 +85,6 @@ final class AtlasDesktopController: NSObject, NSMenuDelegate, NSMenuItemValidati
         canvas.autoresizingMask = [.width,.height]; canvas.resetTiming()
         installStatus(); NSApp.setActivationPolicy(.accessory); window.orderFrontRegardless()
         AtlasSettings.defaults.set(true,forKey: "liveWallpaper.v1")
-        let timer = Timer(timeInterval: 1,repeats: true) { [weak self] _ in self?.refreshSession() }
-        timer.tolerance = 0.2; RunLoop.main.add(timer,forMode: .common); self.timer = timer
         lastApplied = nil; refresh()
     }
     func stop() {
@@ -96,7 +100,7 @@ final class AtlasDesktopController: NSObject, NSMenuDelegate, NSMenuItemValidati
     }
     private func updateScreen() {
         guard let desktop, let screen = NSScreen.screens.first else { refresh(); return }
-        desktop.setFrame(screen.frame,display: true); refresh()
+        desktop.setFrame(screen.frame,display: true); canvas.displayConfigurationDidChange(); refresh()
     }
     private func refreshSession() {
         if let session = CGSessionCopyCurrentDictionary() as? [String:Any] {
@@ -122,9 +126,18 @@ final class AtlasDesktopController: NSObject, NSMenuDelegate, NSMenuItemValidati
         }
         return (false,full)
     }
+    private func updateMonitoringTimer() {
+        let needed = isActive && !state.asleep && !state.inactive
+        if !needed { timer?.invalidate(); timer = nil; return }
+        guard timer == nil else { return }
+        let timer = Timer(timeInterval: 1,repeats: true) { [weak self] _ in self?.refreshSession() }
+        timer.tolerance = 0.2; RunLoop.main.add(timer,forMode: .common); self.timer = timer
+    }
     func refresh() {
+        updateMonitoringTimer()
         var decision = state
-        let covered = !state.asleep && !state.inactive && !state.locked ? coverage() : (saver:false,fullscreen:false)
+        let visiblePreview = !NSApp.isHidden && !preview.isMiniaturized && preview.occlusionState.contains(.visible)
+        let covered = !state.asleep && !state.inactive && !state.locked && (isActive || visiblePreview) ? coverage() : (saver:false,fullscreen:false)
         decision.saver = decision.saver || covered.saver
         decision.manual = canvas.animationPaused
         decision.fullscreen = isActive && AtlasSettings.defaults.bool(forKey: "pauseForFullScreen")
@@ -137,8 +150,9 @@ final class AtlasDesktopController: NSObject, NSMenuDelegate, NSMenuItemValidati
             lastApplied = applied
             NSLog("Atlas: přehrávání %@, %@, snímek %d",decision.paused ? "pozastaveno" : "běží",decision.reason,canvas.renderer.frameCount)
         }
-        status?.button?.toolTip = "Atlas · \(decision.reason)"
-        status?.menu?.items.first?.title = "Atlas · \(decision.reason)"
+        let reason = canvas.clockOnlyEnabled && !decision.paused ? (canvas.onBattery ? "Na baterii · úsporné hodiny" : "Jen hodiny") : decision.reason
+        status?.button?.toolTip = "Atlas · \(reason)"
+        status?.menu?.items.first?.title = "Atlas · \(reason)"
     }
     private func installStatus() {
         let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
@@ -146,7 +160,7 @@ final class AtlasDesktopController: NSObject, NSMenuDelegate, NSMenuItemValidati
         item.button?.image?.isTemplate = true
         let menu = NSMenu(); menu.delegate = self
         let title = menu.addItem(withTitle: "Atlas · Živé pozadí",action: nil,keyEquivalent: ""); title.isEnabled = false
-        for (title,action) in [("Upravit kresbu…",#selector(options)),("Pozastavit / pokračovat",#selector(pause)),("Pozastavit při celé obrazovce",#selector(toggleFullscreenPause)),("Nová kresba",#selector(newJourney)),("Zobrazit čas a datum",#selector(showClock)),("Zobrazit vánoční scénu",#selector(showChristmas)),("Návrat do okna",#selector(show)),("Nastavení systémového spořiče…",#selector(openSaver)),("Spouštět po přihlášení",#selector(toggleLogin))] {
+        for (title,action) in [("Upravit kresbu…",#selector(options)),("Pozastavit / pokračovat",#selector(pause)),("Pozastavit při celé obrazovce",#selector(toggleFullscreenPause)),("Nová kresba",#selector(newJourney)),("Zobrazit čas a datum",#selector(showClock)),("Zobrazovat jen hodiny",#selector(toggleClockOnly)),("Změnit pozici hodin",#selector(changeClockPosition)),("Zobrazit vánoční scénu",#selector(showChristmas)),("Návrat do okna",#selector(show)),("Nastavení systémového spořiče…",#selector(openSaver)),("Spouštět po přihlášení",#selector(toggleLogin))] {
             let entry = menu.addItem(withTitle: title,action: action,keyEquivalent: ""); entry.target = self
         }
         menu.addItem(.separator()); let quit = menu.addItem(withTitle: "Ukončit Atlas",action: #selector(NSApplication.terminate(_:)),keyEquivalent: "q"); quit.target = NSApp
@@ -156,6 +170,12 @@ final class AtlasDesktopController: NSObject, NSMenuDelegate, NSMenuItemValidati
     @objc private func pause() { onPause?(); refresh() }
     @objc private func showClock() { onClock?() }
     @objc private func showChristmas() { onChristmas?() }
+    @objc private func toggleClockOnly() {
+        canvas.forceClock.toggle()
+        if canvas.forceClock && canvas.animationPaused { onPause?() }
+        refresh()
+    }
+    @objc private func changeClockPosition() { canvas.changeClockPosition() }
     @objc private func newJourney() { onNew?() }
     @objc private func show() { onShow?() }
     @objc private func openSaver() { AtlasInstallation.openSettings() }
@@ -175,6 +195,8 @@ final class AtlasDesktopController: NSObject, NSMenuDelegate, NSMenuItemValidati
     }
     func validateMenuItem(_ menuItem: NSMenuItem) -> Bool {
         if menuItem.action == #selector(showClock) { return canvas.renderer.settings.clock.enabled }
+        if menuItem.action == #selector(toggleClockOnly) { menuItem.state = canvas.forceClock ? .on : .off }
+        if menuItem.action == #selector(changeClockPosition) { return canvas.forceClock }
         if menuItem.action == #selector(pause) { menuItem.state = canvas.animationPaused ? .on : .off }
         if menuItem.action == #selector(toggleFullscreenPause) { menuItem.state = AtlasSettings.defaults.bool(forKey: "pauseForFullScreen") ? .on : .off }
         if menuItem.action == #selector(toggleLogin) { menuItem.state = SMAppService.mainApp.status == .enabled ? .on : SMAppService.mainApp.status == .requiresApproval ? .mixed : .off }

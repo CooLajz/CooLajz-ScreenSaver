@@ -47,7 +47,12 @@ export async function loadAtlasCore() {
   api = instance.exports;
   api._initialize();
   return {
-    reset(seed, elapsed, shapeElapsed) { api.atlas_reset(BigInt(seed), elapsed, shapeElapsed); },
+    reset(seed, elapsed, shapeElapsed) {
+      if (![elapsed, shapeElapsed].every(value => Number.isFinite(value) && value >= 0 && value <= 1e10)) {
+        throw new Error('Uložená pozice kresby má neplatný čas. Původní data zůstala zachována.');
+      }
+      api.atlas_reset(BigInt(seed), elapsed, shapeElapsed);
+    },
     configure(s) {
       api.atlas_configure(s.speed, s.shapeDuration, s.trail, s.luminosity, s.lineWidth, s.glow,
         Number(s.clockEnabled), Number(s.holidaysEnabled), s.earliest, s.latest, s.clockDuration);

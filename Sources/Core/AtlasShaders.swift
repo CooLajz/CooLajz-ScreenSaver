@@ -5,11 +5,41 @@ enum AtlasShaders {
     #include <metal_stdlib>
     using namespace metal;
     """ + "\n" + AtlasShaderSource.source + "\n" + """
+    float2 teleportPoint(float2 p,uint layer,float q,constant Uniforms &u,constant float4 *power,bool echo) {
+        float2 source = power[0].xy;
+        float2 target = power[1].xy;
+        float progress = power[0].z;
+        if (progress<0.0) return p+source*power[0].w;
+        if (echo) return p+target;
+        // Neighboring filaments arrive at different times: a fine stretched
+        // veil joins the two places while a faint destination appears first.
+        float arrival = smoothstep(.16+.27*q,.66+.24*q,progress);
+        float wave = sin(progress*3.14159265);
+        float2 offset = float2(.018*sin(p.y*18.0+q*7.0+progress*17.0),
+                               .035*sin(p.x*12.0+q*8.0-progress*21.0))*wave;
+        return p+(mix(source,target,arrival)+offset)*power[0].w;
+    }
     kernel void advance(device Segment *segments [[buffer(0)]],
-                        constant Uniforms &u [[buffer(1)]], uint i [[thread_position_in_grid]]) {
+                        constant Uniforms &u [[buffer(1)]],
+                        constant float4 *power [[buffer(2)]],uint i [[thread_position_in_grid]]) {
         uint figureCount = uint(u.style.w)*8u*uint(u.weave.x);
         uint count = figureCount+(u.christmas.x > 0.0 ? \(AtlasChristmas.decorationCount)u : 0u);
-        if (i < count) segments[i] = atlasSegment(i,u);
+        bool echo = power[1].z > .5 && i>=figureCount;
+        if (i < (power[1].z>.5 ? figureCount*2u : count)) {
+            uint index = echo ? i-figureCount : i;
+            Segment segment = atlasSegment(index,u);
+            if (power[0].w>0.0 && index<figureCount) {
+                uint layer = index/(uint(u.style.w)*8u);
+                float q = float(layer)/max(1.0,u.weave.x-1.0);
+                segment.endpoints = float4(teleportPoint(segment.endpoints.xy,layer,q,u,power,echo),
+                                           teleportPoint(segment.endpoints.zw,layer,q,u,power,echo));
+                if (echo) {
+                    float progress = power[0].z;
+                    segment.appearance.y *= .18*smoothstep(.12,.38,progress)*(1.0-smoothstep(.66,.95,progress));
+                }
+            }
+            segments[i] = segment;
+        }
     }
 
     struct FullOut { float4 position [[position]]; float2 uv; };
@@ -66,8 +96,10 @@ enum AtlasShaders {
         AtlasVertex vtx = lineQuad(v,s,u);
         return {vtx.position,vtx.local,vtx.segmentLength,s.appearance};
     }
-    fragment float4 lineFragment(LineOut in [[stage_in]], constant Uniforms &u [[buffer(0)]]) {
-        return shadeLine(in.local,in.length,in.appearance,u.style.x,u.tint.z);
+    fragment float4 lineFragment(LineOut in [[stage_in]], constant Uniforms &u [[buffer(0)]],
+                                 constant float &energyGain [[buffer(1)]]) {
+        float4 light = shadeLine(in.local,in.length,in.appearance,u.style.x,u.tint.z);
+        return float4(light.rgb*energyGain,light.a);
     }
     """
 }

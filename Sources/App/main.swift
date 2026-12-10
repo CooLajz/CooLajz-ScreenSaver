@@ -11,11 +11,11 @@ final class AtlasApp: NSObject, NSApplicationDelegate, NSWindowDelegate, NSToolb
     private var optionsWindow: NSWindow?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        NotificationCenter.default.addObserver(self,selector: #selector(preferenceIssue(_:)),name: AtlasPreferenceIssues.notification,object: nil)
         do {
             let defaults = AtlasSettings.defaults
-            let seed = defaults.string(forKey: AtlasField.journeySeedKey).flatMap(UInt64.init) ?? .random(in: 1...UInt64.max)
-            renderer = try AtlasRenderer(seed: seed, elapsed: defaults.double(forKey: AtlasField.journeyTimeKey),
-                                         shapeElapsed: defaults.object(forKey: AtlasField.journeyShapeTimeKey) as? Double)
+            let cursor = try AtlasJourneyCursor.load(from: defaults)
+            renderer = try AtlasRenderer(seed: cursor.seed,elapsed: cursor.elapsed,shapeElapsed: cursor.shapeElapsed)
             canvas = AtlasView(frame: NSRect(x: 0,y: 0,width: 1200,height: 750), renderer: renderer)
             window = NSWindow(contentRect: canvas.frame, styleMask: [.titled,.closable,.miniaturizable,.resizable], backing: .buffered, defer: false)
             window.title = "Atlas — CooLajz ScreenSaver"
@@ -69,6 +69,8 @@ final class AtlasApp: NSObject, NSApplicationDelegate, NSWindowDelegate, NSToolb
         let new = art.addItem(withTitle: "Nová kresba", action: #selector(newJourney), keyEquivalent: "n")
         new.keyEquivalentModifierMask = []
         art.addItem(withTitle: "Zobrazit čas a datum",action: #selector(showClock),keyEquivalent: "")
+        art.addItem(withTitle: "Zobrazovat jen hodiny",action: #selector(toggleClockOnly),keyEquivalent: "")
+        art.addItem(withTitle: "Změnit pozici hodin",action: #selector(changeClockPosition),keyEquivalent: "")
         art.addItem(withTitle: "Zobrazit vánoční scénu",action: #selector(showChristmas),keyEquivalent: "")
         let full = art.addItem(withTitle: "Celá obrazovka", action: #selector(fullscreen), keyEquivalent: "f")
         full.keyEquivalentModifierMask = []
@@ -113,6 +115,11 @@ final class AtlasApp: NSObject, NSApplicationDelegate, NSWindowDelegate, NSToolb
         renderer.showClockNow()
         if canvas.animationPaused { togglePause() }
     }
+    @objc private func toggleClockOnly() {
+        canvas.forceClock.toggle()
+        if canvas.forceClock && canvas.animationPaused { togglePause() }
+    }
+    @objc private func changeClockPosition() { canvas.changeClockPosition() }
     @objc private func showChristmas() {
         renderer.showChristmasNow()
         if canvas.animationPaused { togglePause() }
@@ -124,14 +131,15 @@ final class AtlasApp: NSObject, NSApplicationDelegate, NSWindowDelegate, NSToolb
     @objc private func resume() { desktop?.refresh() }
     func windowDidMiniaturize(_ notification: Notification) { suspend() }
     func windowDidDeminiaturize(_ notification: Notification) { resume() }
-    func windowWillClose(_ notification: Notification) { if !desktop.isActive { saveJourney(); NSApp.terminate(nil) } }
-    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { !desktop.isActive }
+    func windowWillClose(_ notification: Notification) { if desktop?.isActive != true { saveJourney(); NSApp.terminate(nil) } }
+    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { desktop?.isActive != true }
     func applicationShouldHandleReopen(_ sender: NSApplication,hasVisibleWindows: Bool) -> Bool { showWindow(); return false }
     @objc private func toggleWallpaper() {
         settingsPopover?.close(); optionsWindow?.close(); optionsWindow = nil
         if desktop.isActive { showWindow() } else { desktop.start() }
     }
     private func showWindow() {
+        guard let window,let desktop else { return }
         optionsWindow?.close(); optionsWindow = nil
         if desktop.isActive { desktop.stop() }
         window.makeKeyAndOrderFront(nil); NSApp.activate(ignoringOtherApps: true)
@@ -141,16 +149,16 @@ final class AtlasApp: NSObject, NSApplicationDelegate, NSWindowDelegate, NSToolb
     func validateMenuItem(_ item: NSMenuItem) -> Bool {
         if item.action == #selector(toggleWallpaper) { item.state = desktop.isActive ? .on : .off; return !window.styleMask.contains(.fullScreen) }
         if item.action == #selector(showClock) { return renderer.settings.clock.enabled }
+        if item.action == #selector(toggleClockOnly) { item.state = canvas.forceClock ? .on : .off }
+        if item.action == #selector(changeClockPosition) { return canvas.forceClock }
         if item.action == #selector(fullscreen) { return !desktop.isActive }
         return true
     }
     func applicationWillTerminate(_ notification: Notification) { saveJourney() }
 
     private func saveJourney() {
-        guard let renderer else { return }
-        AtlasSettings.defaults.set(String(renderer.seed), forKey: AtlasField.journeySeedKey)
-        AtlasSettings.defaults.set(renderer.elapsed, forKey: AtlasField.journeyTimeKey)
-        AtlasSettings.defaults.set(renderer.shapeElapsed, forKey: AtlasField.journeyShapeTimeKey)
+        guard let renderer, renderer.renderFailure == nil else { return }
+        renderer.completedCursor.save()
     }
 
     @objc private func about() {
@@ -159,6 +167,11 @@ final class AtlasApp: NSObject, NSApplicationDelegate, NSWindowDelegate, NSToolb
         alert.informativeText = "CooLajz ScreenSaver · plynulé proměny tvarů\n\nKruhy, hvězdice, mnohoúhelníky, osmičky, trojlisty, čtyřlisty, astroidy a zaoblené čtverce se proměňují jako jeden celek. Sestava se průběžně otáčí. Jemný ornament se rozvíjí za obrys a vrací dovnitř.\n\nMezerník: pozastavení · N: nová kresba · F: celá obrazovka"
         alert.addButton(withTitle: "Zavřít"); alert.runModal()
     }
+    @objc private func preferenceIssue(_ notification: Notification) {
+        guard let message = notification.userInfo?["message"] as? String else { return }
+        let alert = NSAlert(); alert.messageText = "Uložená data Atlasu"
+        alert.informativeText = message; alert.addButton(withTitle: "Zavřít"); alert.runModal()
+    }
     private func show(_ error: Error) { let alert = NSAlert(error: error); alert.runModal() }
 
     @objc private func options(_ sender: NSToolbarItem) { presentOptions() }
@@ -166,8 +179,7 @@ final class AtlasApp: NSObject, NSApplicationDelegate, NSWindowDelegate, NSToolb
         if settingsPopover?.isShown == true { settingsPopover?.close(); return }
         let controller = AtlasOptionsController { [weak self] settings in
             guard let self else { return }
-            self.renderer.settings = settings
-            if self.canvas.isPaused { self.canvas.draw() }
+            self.canvas.applySettings(settings)
         }
         if desktop.isActive {
             optionsWindow?.close()
@@ -194,7 +206,7 @@ final class AtlasApp: NSObject, NSApplicationDelegate, NSWindowDelegate, NSToolb
             guard response == .OK, let url = panel.url else { return }
             do {
                 let texture = try self.renderer.makeSnapshotTarget(width: max(1,Int(self.canvas.drawableSize.width)),height: max(1,Int(self.canvas.drawableSize.height)))
-                try self.renderer.render(target: texture,delta: 0,wait: true)
+                try self.canvas.renderSnapshot(target: texture)
                 let data = AtlasRenderer.snapshot(texture).representation(using: .png,properties: [:])!
                 try data.write(to: url)
             } catch { self.show(error) }

@@ -1,3 +1,11 @@
+/// Shared safety boundary, also used by native persistence and the WASM host.
+/// 1e10 score units cover centuries at the normal tempo without Int overflow.
+enum AtlasJourneyTime {
+    static let maximum = 1e10
+    static func isValid(_ time: Double) -> Bool { time.isFinite && time>=0 && time<=maximum }
+    static func safe(_ time: Double) -> Double { isValid(time) ? time : 0 }
+}
+
 /// Portable animation state. Hosts provide elapsed frame time and local date
 /// components, and own persistence and presentation.
 struct AtlasJourney {
@@ -11,8 +19,8 @@ struct AtlasJourney {
 
     init(seed: UInt64, elapsed: Double = 0, shapeElapsed: Double? = nil) {
         self.seed = seed
-        self.elapsed = elapsed
-        self.shapeElapsed = shapeElapsed ?? elapsed
+        self.elapsed = AtlasJourneyTime.safe(elapsed)
+        self.shapeElapsed = AtlasJourneyTime.safe(shapeElapsed ?? elapsed)
     }
 
     mutating func showClockNow(settings: AtlasSettings) {
